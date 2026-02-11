@@ -361,6 +361,15 @@
   font-family: var(--font-body);
 }
 
+.rent-table-full {
+  padding: 0.5rem;
+  font-size: 11px;
+}
+
+.rent-table-full .rent-table-row {
+  padding: 0.1875rem 0;
+}
+
 .rent-table-row {
   display: flex;
   justify-content: space-between;

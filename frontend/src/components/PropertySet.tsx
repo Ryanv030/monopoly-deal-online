@@ -1,5 +1,6 @@
 import type { PropertySet } from '../../../shared/types';
 import { PropertyColor } from '../../../shared/types';
+import type { CardSize } from './cards/CardBase';
 import Card from './Card';
 
 interface PropertySetComponentProps {
@@ -35,9 +36,10 @@ const colorToBg: Record<PropertyColor, string> = {
   WILD: 'bg-gray-500',
 };
 
-export default function PropertySetComponent({ propertySet }: PropertySetComponentProps) {
+export default function PropertySetComponent({ propertySet, isMyArea }: PropertySetComponentProps) {
   const displayName = colorDisplayNames[propertySet.color] || propertySet.color;
   const bgColor = colorToBg[propertySet.color] || 'bg-gray-500';
+  const cardSize: CardSize = isMyArea ? 'small' : 'tiny';
 
   return (
     <div className={`
@@ -66,7 +68,7 @@ export default function PropertySetComponent({ propertySet }: PropertySetCompone
 
       <div className="flex gap-1 mb-2">
         {propertySet.properties.map((prop) => (
-          <Card key={prop.id} card={prop} small />
+          <Card key={prop.id} card={prop} size={cardSize} />
         ))}
       </div>
 

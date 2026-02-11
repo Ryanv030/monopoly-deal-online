@@ -1,4 +1,5 @@
 import CardBase from './CardBase';
+import type { CardSize } from './CardBase';
 import ValueBadge from './shared/ValueBadge';
 import CardEmblem from './shared/CardEmblem';
 import { ActionType } from '../../../../shared/types';
@@ -76,16 +77,16 @@ interface ActionCardProps {
   card: ActionCardType;
   onClick?: () => void;
   selected?: boolean;
-  small?: boolean;
+  size?: CardSize;
 }
 
-export default function ActionCard({ card, onClick, selected, small }: ActionCardProps) {
+export default function ActionCard({ card, onClick, selected, size = 'full' }: ActionCardProps) {
   const style = actionStyles[card.actionType] || actionStyles.PASS_GO;
   const displayName = actionNames[card.actionType] || card.actionType;
 
-  if (small) {
+  if (size === 'tiny') {
     return (
-      <CardBase onClick={onClick} selected={selected} small={small} className={style.gradient}>
+      <CardBase onClick={onClick} selected={selected} size={size} className={style.gradient}>
         <div className="flex flex-col items-center justify-center h-full text-retro-cream">
           <span className="text-lg">{style.icon}</span>
           <span className="text-[7px] font-bold text-center px-0.5 leading-tight">{displayName}</span>
@@ -94,11 +95,32 @@ export default function ActionCard({ card, onClick, selected, small }: ActionCar
     );
   }
 
+  if (size === 'small') {
+    return (
+      <CardBase onClick={onClick} selected={selected} size={size} className={style.gradient}>
+        <div className="card-header-banner bg-black/30">
+          <span className="text-[7px] tracking-widest">POWER CARD</span>
+        </div>
+        <ValueBadge value={card.value} position="top-left" />
+        <ValueBadge value={card.value} position="bottom-right" />
+        <div className="flex-1 flex flex-col items-center justify-center px-1">
+          <CardEmblem icon={style.icon} size="sm" />
+          <div className="text-retro-cream font-bold text-[10px] mt-1 text-center text-shadow leading-tight">
+            {displayName}
+          </div>
+          <div className="text-retro-cream/90 text-[7px] text-center mt-0.5 px-0.5 leading-tight">
+            {card.description}
+          </div>
+        </div>
+      </CardBase>
+    );
+  }
+
   return (
-    <CardBase onClick={onClick} selected={selected} small={small} className={style.gradient}>
+    <CardBase onClick={onClick} selected={selected} size={size} className={style.gradient}>
       {/* POWER CARD header */}
       <div className="card-header-banner bg-black/30">
-        <span className="text-[8px] tracking-widest">POWER CARD</span>
+        <span className="text-[10px] tracking-widest">POWER CARD</span>
       </div>
 
       {/* Value badges */}
@@ -106,22 +128,22 @@ export default function ActionCard({ card, onClick, selected, small }: ActionCar
       <ValueBadge value={card.value} position="bottom-right" />
 
       {/* Central emblem with icon */}
-      <div className="flex-1 flex flex-col items-center justify-center px-1">
-        <CardEmblem icon={style.icon} size="md" />
+      <div className="flex-1 flex flex-col items-center justify-center px-2">
+        <CardEmblem icon={style.icon} size="lg" />
 
         {/* Action name */}
-        <div className="text-retro-cream font-bold text-[11px] mt-1 text-center text-shadow leading-tight">
+        <div className="text-retro-cream font-bold text-sm mt-1.5 text-center text-shadow leading-tight">
           {displayName}
         </div>
 
         {/* Description */}
-        <div className="text-retro-cream/90 text-[7px] text-center mt-0.5 px-0.5 leading-tight">
+        <div className="text-retro-cream/90 text-[9px] text-center mt-1 px-1 leading-tight">
           {card.description}
         </div>
       </div>
 
       {/* Flavor text */}
-      <div className="flavor-text pb-1">
+      <div className="flavor-text pb-2">
         {style.flavor}
       </div>
     </CardBase>

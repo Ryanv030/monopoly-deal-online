@@ -174,6 +174,28 @@ io.on('connection', (socket) => {
     }
   });
   
+  socket.on('discard-card', async (data) => {
+    try {
+      const roomCode = await gameManager.getRoomBySocketId(socket.id);
+      if (!roomCode) {
+        socket.emit('error', 'Room not found');
+        return;
+      }
+
+      await gameManager.discardCard(socket.id, data.cardId);
+
+      // Update game state for all players
+      const players = await gameManager.getPlayersInRoom(roomCode);
+      for (const player of players) {
+        const gameState = await gameManager.getGameState(roomCode, player.id);
+        io.to(player.socketId!).emit('game-state-update', gameState);
+      }
+    } catch (error) {
+      console.error('Error discarding card:', error);
+      socket.emit('error', error instanceof Error ? error.message : 'Failed to discard card');
+    }
+  });
+
   socket.on('end-turn', async () => {
     try {
       const roomCode = await gameManager.getRoomBySocketId(socket.id);

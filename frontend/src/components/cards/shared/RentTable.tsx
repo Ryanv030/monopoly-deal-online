@@ -1,8 +1,10 @@
 import { PropertyColor } from '../../../../../shared/types';
+import type { CardSize } from '../CardBase';
 
 interface RentTableProps {
   rentValues: number[];
   color: PropertyColor;
+  size?: CardSize;
 }
 
 const colorToBg: Record<PropertyColor, string> = {
@@ -19,9 +21,12 @@ const colorToBg: Record<PropertyColor, string> = {
   WILD: 'bg-gray-500',
 };
 
-export default function RentTable({ rentValues, color }: RentTableProps) {
+export default function RentTable({ rentValues, color, size = 'small' }: RentTableProps) {
+  const isFull = size === 'full';
+  const dotSize = isFull ? 'w-2.5 h-2.5' : 'w-2 h-2';
+
   return (
-    <div className="rent-table">
+    <div className={`rent-table ${isFull ? 'rent-table-full' : ''}`}>
       {rentValues.map((rent, index) => {
         const isFullSet = index === rentValues.length - 1;
         return (
@@ -33,7 +38,7 @@ export default function RentTable({ rentValues, color }: RentTableProps) {
               {Array.from({ length: index + 1 }).map((_, i) => (
                 <div
                   key={i}
-                  className={`w-2 h-2 rounded-sm ${colorToBg[color]}`}
+                  className={`${dotSize} rounded-sm ${colorToBg[color]}`}
                 />
               ))}
             </span>

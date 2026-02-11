@@ -1,21 +1,27 @@
+export type CardSize = 'tiny' | 'small' | 'full';
+
 interface CardBaseProps {
   children: React.ReactNode;
   onClick?: () => void;
   selected?: boolean;
-  small?: boolean;
+  size?: CardSize;
   className?: string;
 }
+
+const sizeClassMap: Record<CardSize, string> = {
+  tiny: 'w-16 h-[89px]',    // 64x89 - opponent areas
+  small: 'w-24 h-[134px]',  // 96x134 - bank, property sets
+  full: 'w-36 h-[201px]',   // 144x201 - hand cards
+};
 
 export default function CardBase({
   children,
   onClick,
   selected = false,
-  small = false,
+  size = 'full',
   className = '',
 }: CardBaseProps) {
-  const sizeClasses = small
-    ? 'w-16 h-[89px]' // Maintains 2.5:3.5 ratio
-    : 'w-24 h-[134px]';
+  const sizeClasses = sizeClassMap[size];
 
   return (
     <div
@@ -29,7 +35,7 @@ export default function CardBase({
       `}
     >
       {/* Inner border frame */}
-      {!small && <div className="card-border-frame" />}
+      {size !== 'tiny' && <div className="card-border-frame" />}
       {children}
     </div>
   );

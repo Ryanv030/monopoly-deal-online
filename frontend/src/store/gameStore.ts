@@ -16,21 +16,23 @@ interface GameStore {
   // Connection
   socket: Socket | null;
   connected: boolean;
-  
+
   // Player info
   playerId: string | null;
   playerName: string | null;
-  
+
   // Game state
   roomCode: string | null;
   gameState: PlayerGameView | null;
-  
+
   // UI state
   selectedCard: AnyCard | null;
   selectedPropertySet: PropertySet | null;
   isMyTurn: boolean;
   canDrawCards: boolean;
-  
+  isDrawing: boolean;
+  lastError: string | null;
+
   // Actions
   connect: () => void;
   disconnect: () => void;
@@ -41,9 +43,11 @@ interface GameStore {
   drawCards: () => void;
   playCard: (data: PlayCardData) => void;
   endTurn: () => void;
+  discardCard: (cardId: string) => void;
   rearrangeProperties: (data: RearrangePropertiesData) => void;
   selectCard: (card: AnyCard | null) => void;
   selectPropertySet: (set: PropertySet | null) => void;
+  clearError: () => void;
 }
 
 const BACKEND_URL = import.meta.env.VITE_BACKEND_URL || 'http://localhost:3001';
@@ -60,6 +64,8 @@ export const useGameStore = create<GameStore>((set, get) => ({
   selectedPropertySet: null,
   isMyTurn: false,
   canDrawCards: false,
+  isDrawing: false,
+  lastError: null,
   
   connect: () => {
     const socket = io(BACKEND_URL, {
@@ -109,7 +115,7 @@ export const useGameStore = create<GameStore>((set, get) => ({
       const isMyTurn = state.currentPlayerId === playerId;
       // Can draw cards only if it's my turn and I haven't drawn yet
       const canDrawCards = isMyTurn && !state.cardsDrawnThisTurn;
-      
+
       console.log('Game state update received:', {
         myPlayerId: playerId,
         currentPlayerId: state.currentPlayerId,
@@ -119,17 +125,18 @@ export const useGameStore = create<GameStore>((set, get) => ({
         turnNumber: state.turnNumber,
         actionsLeft: state.actionsLeft,
       });
-      
-      set({ 
+
+      set({
         gameState: state,
         isMyTurn,
         canDrawCards,
+        isDrawing: false,
       });
     });
-    
+
     socket.on('cards-drawn', (cards: AnyCard[]) => {
       console.log('Drew cards:', cards);
-      set({ canDrawCards: false });
+      set({ canDrawCards: false, isDrawing: false });
     });
     
     socket.on('card-played', ({ playerId, card }) => {
@@ -157,7 +164,13 @@ export const useGameStore = create<GameStore>((set, get) => ({
     
     socket.on('error', (message: string) => {
       console.error('Server error:', message);
-      // Show error toast
+      set({ isDrawing: false, lastError: message });
+      // Auto-clear error after 4 seconds
+      setTimeout(() => {
+        if (get().lastError === message) {
+          set({ lastError: null });
+        }
+      }, 4000);
     });
     
     set({ socket });
@@ -252,9 +265,10 @@ export const useGameStore = create<GameStore>((set, get) => ({
   },
   
   drawCards: () => {
-    const { socket } = get();
-    if (!socket) return;
-    
+    const { socket, isDrawing } = get();
+    if (!socket || isDrawing) return;
+
+    set({ isDrawing: true, canDrawCards: false, lastError: null });
     socket.emit('draw-cards');
   },
   
@@ -273,10 +287,17 @@ export const useGameStore = create<GameStore>((set, get) => ({
     socket.emit('end-turn');
   },
   
+  discardCard: (cardId: string) => {
+    const { socket } = get();
+    if (!socket) return;
+
+    socket.emit('discard-card', { cardId });
+  },
+
   rearrangeProperties: (data: RearrangePropertiesData) => {
     const { socket } = get();
     if (!socket) return;
-    
+
     socket.emit('rearrange-properties', data);
   },
   
@@ -286,5 +307,9 @@ export const useGameStore = create<GameStore>((set, get) => ({
   
   selectPropertySet: (propertySet: PropertySet | null) => {
     set({ selectedPropertySet: propertySet });
+  },
+
+  clearError: () => {
+    set({ lastError: null });
   },
 }));

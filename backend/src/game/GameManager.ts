@@ -232,6 +232,22 @@ export class GameManager {
     return await engine.playCard(playerId, data);
   }
   
+  async discardCard(socketId: string, cardId: string) {
+    const playerId = this.socketToPlayer.get(socketId);
+    const roomCode = this.socketToRoom.get(socketId);
+
+    if (!playerId || !roomCode) {
+      throw new Error('Player not found');
+    }
+
+    const engine = this.gameEngines.get(roomCode);
+    if (!engine) {
+      throw new Error('Game engine not found');
+    }
+
+    return await engine.discardCard(playerId, cardId);
+  }
+
   async endTurn(socketId: string): Promise<string> {
     const playerId = this.socketToPlayer.get(socketId);
     const roomCode = this.socketToRoom.get(socketId);

@@ -1,5 +1,6 @@
 import { CardType } from '../../../shared/types';
 import type { AnyCard, MoneyCard as MoneyCardType, PropertyCard as PropertyCardType, ActionCard as ActionCardType, RentCard as RentCardType, PropertyWildcard } from '../../../shared/types';
+import type { CardSize } from './cards/CardBase';
 import MoneyCard from './cards/MoneyCard';
 import PropertyCard from './cards/PropertyCard';
 import ActionCard from './cards/ActionCard';
@@ -11,12 +12,17 @@ interface CardProps {
   card: AnyCard;
   onClick?: () => void;
   selected?: boolean;
+  size?: CardSize;
+  /** @deprecated Use size prop instead */
   small?: boolean;
 }
 
-export default function Card({ card, onClick, selected = false, small = false }: CardProps) {
+export default function Card({ card, onClick, selected = false, size, small = false }: CardProps) {
   trackRenderCount(`Card-${card.type}`);
-  const commonProps = { onClick, selected, small };
+
+  // Backward compat: if size not provided, derive from old `small` prop
+  const resolvedSize: CardSize = size ?? (small ? 'small' : 'full');
+  const commonProps = { onClick, selected, size: resolvedSize };
 
   switch (card.type) {
     case CardType.MONEY:

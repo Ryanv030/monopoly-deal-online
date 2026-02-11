@@ -1,5 +1,8 @@
-import type { PropertySet } from '../../../shared/types';
+import type { PropertySet, AnyCard } from '../../../shared/types';
+import { useGameStore } from '../store/gameStore';
 import PropertySetComponent from './PropertySet';
+import DropZone from './DropZone';
+import { canDropOnProperties } from '../dnd/dropValidation';
 import { trackRenderCount } from '../utils/perfLogger';
 
 interface PlayerPropertiesProps {
@@ -9,9 +12,17 @@ interface PlayerPropertiesProps {
 
 export default function PlayerProperties({ properties, isMyArea }: PlayerPropertiesProps) {
   trackRenderCount('PlayerProperties');
+  const { playCard, isMyTurn, gameState } = useGameStore();
   const completeSets = properties.filter(s => s.isComplete).length;
+  const hasDrawnCards = gameState?.cardsDrawnThisTurn || false;
+  const canPlay = isMyArea && isMyTurn && hasDrawnCards && (gameState?.actionsLeft || 0) > 0;
 
-  return (
+  const handleDrop = (card: AnyCard) => {
+    if (!canPlay) return;
+    playCard({ cardId: card.id });
+  };
+
+  const content = (
     <div className="bg-retro-walnut/30 rounded-xl p-4 border border-retro-gold-dark/20">
       <h3 className="text-retro-cream font-display font-semibold mb-3 flex items-center gap-2">
         Properties
@@ -36,5 +47,17 @@ export default function PlayerProperties({ properties, isMyArea }: PlayerPropert
         <p className="text-retro-parchment/50 text-sm italic font-body">No properties yet</p>
       )}
     </div>
+  );
+
+  if (!isMyArea) return content;
+
+  return (
+    <DropZone
+      onDrop={handleDrop}
+      canDrop={(card) => canPlay && canDropOnProperties(card)}
+      label="Play Property"
+    >
+      {content}
+    </DropZone>
   );
 }

@@ -177,6 +177,7 @@ export interface SocketEvents {
   'draw-cards': () => void;
   'play-card': (data: PlayCardData) => void;
   'end-turn': () => void;
+  'discard-card': (data: { cardId: string }) => void;
   'rearrange-properties': (data: RearrangePropertiesData) => void;
   'just-say-no': (actionId: string) => void;
   'pay-request': (paymentCardIds: string[]) => void;

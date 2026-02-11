@@ -1,4 +1,5 @@
 import CardBase from './CardBase';
+import type { CardSize } from './CardBase';
 import ValueBadge from './shared/ValueBadge';
 import RentTable from './shared/RentTable';
 import { PropertyColor } from '../../../../shared/types';
@@ -23,15 +24,15 @@ interface PropertyCardProps {
   card: PropertyCardType;
   onClick?: () => void;
   selected?: boolean;
-  small?: boolean;
+  size?: CardSize;
 }
 
-export default function PropertyCard({ card, onClick, selected, small }: PropertyCardProps) {
+export default function PropertyCard({ card, onClick, selected, size = 'full' }: PropertyCardProps) {
   const colors = propertyColorClasses[card.color] || propertyColorClasses.BROWN;
 
-  if (small) {
+  if (size === 'tiny') {
     return (
-      <CardBase onClick={onClick} selected={selected} small={small} className={colors.bg}>
+      <CardBase onClick={onClick} selected={selected} size={size} className={colors.bg}>
         <div className={`${colors.header} h-1/4 w-full flex items-center justify-center`}>
           <span className="text-white text-[7px] font-bold truncate px-1">{card.name}</span>
         </div>
@@ -42,22 +43,37 @@ export default function PropertyCard({ card, onClick, selected, small }: Propert
     );
   }
 
+  if (size === 'small') {
+    return (
+      <CardBase onClick={onClick} selected={selected} size={size} className={colors.bg}>
+        <div className="card-deed-frame" />
+        <div className={`card-header-banner ${colors.header}`}>
+          <span className="text-[9px] truncate block">{card.name}</span>
+        </div>
+        <ValueBadge value={card.value} position="top-left" />
+        <div className="p-1 flex-1 flex flex-col justify-center">
+          <RentTable rentValues={card.rentValues} color={card.color} />
+        </div>
+      </CardBase>
+    );
+  }
+
   return (
-    <CardBase onClick={onClick} selected={selected} small={small} className={colors.bg}>
+    <CardBase onClick={onClick} selected={selected} size={size} className={colors.bg}>
       {/* Deed inner frame */}
       <div className="card-deed-frame" />
 
       {/* Color header banner */}
       <div className={`card-header-banner ${colors.header}`}>
-        <span className="text-[10px] truncate block">{card.name}</span>
+        <span className="text-xs truncate block">{card.name}</span>
       </div>
 
       {/* Property value badge */}
       <ValueBadge value={card.value} position="top-left" />
 
       {/* Card body with rent table */}
-      <div className="p-1.5 flex-1 flex flex-col justify-center">
-        <RentTable rentValues={card.rentValues} color={card.color} />
+      <div className="p-2.5 flex-1 flex flex-col justify-center">
+        <RentTable rentValues={card.rentValues} color={card.color} size={size} />
       </div>
     </CardBase>
   );

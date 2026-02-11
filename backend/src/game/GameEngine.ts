@@ -157,7 +157,14 @@ export class GameEngine {
         break;
 
       case CardType.RENT:
-        result = await this.playRentCard(playerId, card, data);
+        if (data.playAsMoney) {
+          if (card.value <= 0) {
+            throw new Error('This rent card has no monetary value and cannot be banked');
+          }
+          await this.playMoneyCard(playerId, card);
+        } else {
+          result = await this.playRentCard(playerId, card, data);
+        }
         break;
     }
     
@@ -1240,6 +1247,63 @@ export class GameEngine {
 
     // Note: No change is given - creditor keeps excess
     return { paidAmount, paidCards };
+  }
+
+  async discardCard(playerId: string, cardId: string): Promise<AnyCard> {
+    const game = await this.prisma.game.findUnique({
+      where: { id: this.gameId },
+    });
+
+    if (!game || game.currentPlayerId !== playerId) {
+      throw new Error('Not your turn');
+    }
+
+    const playerHand = await this.prisma.playerHand.findUnique({
+      where: { playerId },
+    });
+
+    const hand = (playerHand?.cards as unknown as AnyCard[]) || [];
+
+    if (hand.length <= 7) {
+      throw new Error('You can only discard when you have more than 7 cards');
+    }
+
+    const cardIndex = hand.findIndex(c => c.id === cardId);
+    if (cardIndex === -1) {
+      throw new Error('Card not in hand');
+    }
+
+    const card = hand[cardIndex];
+    hand.splice(cardIndex, 1);
+
+    await this.prisma.playerHand.update({
+      where: { playerId },
+      data: { cards: hand as any },
+    });
+
+    // Add to discard pile
+    const gameState = await this.prisma.gameState.findUnique({
+      where: { gameId: this.gameId },
+    });
+
+    const discardPile = (gameState?.discardPile as unknown as AnyCard[]) || [];
+    discardPile.unshift(card);
+
+    await this.prisma.gameState.update({
+      where: { gameId: this.gameId },
+      data: { discardPile: discardPile as any },
+    });
+
+    await this.prisma.gameAction.create({
+      data: {
+        gameId: this.gameId,
+        playerId,
+        actionType: 'discard',
+        payload: { cardId } as any,
+      },
+    });
+
+    return card;
   }
 
   async endTurn(playerId: string): Promise<string> {
