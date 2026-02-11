@@ -1,0 +1,150 @@
+generator client {
+  provider = "prisma-client-js"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum GameStatus {
+  WAITING
+  IN_PROGRESS
+  COMPLETED
+  ABANDONED
+}
+
+enum PlayerStatus {
+  CONNECTED
+  DISCONNECTED
+  RECONNECTING
+}
+
+enum CardType {
+  MONEY
+  PROPERTY
+  PROPERTY_WILDCARD
+  ACTION
+  RENT
+}
+
+enum ActionType {
+  PASS_GO
+  SLY_DEAL
+  FORCE_DEAL
+  DEAL_BREAKER
+  JUST_SAY_NO
+  DEBT_COLLECTOR
+  ITS_MY_BIRTHDAY
+  DOUBLE_THE_RENT
+  HOUSE
+  HOTEL
+}
+
+enum PropertyColor {
+  BROWN
+  LIGHT_BLUE
+  PINK
+  ORANGE
+  RED
+  YELLOW
+  GREEN
+  BLUE
+  RAILROAD
+  UTILITY
+  WILD
+}
+
+model Game {
+  id              String      @id @default(cuid())
+  roomCode        String      @unique
+  status          GameStatus  @default(WAITING)
+  currentPlayerId String?
+  winnerId        String?
+  turnNumber      Int         @default(0)
+  actionsLeft     Int         @default(3)
+  cardsDrawnThisTurn Boolean  @default(false)
+  createdAt       DateTime    @default(now())
+  updatedAt       DateTime    @updatedAt
+  
+  players         Player[]
+  gameState       GameState?
+  actions         GameAction[]
+}
+
+model Player {
+  id               String       @id @default(cuid())
+  gameId           String
+  socketId         String?
+  name             String
+  position         Int
+  connectionStatus PlayerStatus @default(CONNECTED)
+  isHost           Boolean      @default(false)
+  createdAt        DateTime     @default(now())
+  updatedAt        DateTime     @updatedAt
+  
+  game             Game         @relation(fields: [gameId], references: [id], onDelete: Cascade)
+  hand             PlayerHand?
+  bank             PlayerBank?
+  properties       PlayerProperties?
+  actions          GameAction[]
+  
+  @@unique([gameId, position])
+}
+
+model GameState {
+  id          String   @id @default(cuid())
+  gameId      String   @unique
+  drawPile    Json     // Array of Card objects
+  discardPile Json     // Array of Card objects
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+  
+  game        Game     @relation(fields: [gameId], references: [id], onDelete: Cascade)
+}
+
+model PlayerHand {
+  id        String   @id @default(cuid())
+  playerId  String   @unique
+  cards     Json     // Array of Card objects
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  
+  player    Player   @relation(fields: [playerId], references: [id], onDelete: Cascade)
+}
+
+model PlayerBank {
+  id        String   @id @default(cuid())
+  playerId  String   @unique
+  cards     Json     // Array of Card objects (money and action cards used as money)
+  total     Int      @default(0) // Total value in millions
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  
+  player    Player   @relation(fields: [playerId], references: [id], onDelete: Cascade)
+}
+
+model PlayerProperties {
+  id           String   @id @default(cuid())
+  playerId     String   @unique
+  propertySets Json     // Array of PropertySet objects
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+  
+  player       Player   @relation(fields: [playerId], references: [id], onDelete: Cascade)
+}
+
+model GameAction {
+  id         String   @id @default(cuid())
+  gameId     String
+  playerId   String
+  actionType String   // 'draw', 'play-card', 'end-turn', 'rearrange', 'just-say-no', etc.
+  payload    Json     // Details of the action
+  timestamp  DateTime @default(now())
+  
+  game       Game     @relation(fields: [gameId], references: [id], onDelete: Cascade)
+  player     Player   @relation(fields: [playerId], references: [id], onDelete: Cascade)
+  
+  @@index([gameId, timestamp])
+}

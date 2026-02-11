@@ -1,0 +1,621 @@
+@import "tailwindcss";
+
+/* ============================================
+   RETRO BOARD GAME THEME
+   Vintage 1930s-1960s Monopoly aesthetic
+   ============================================ */
+
+@theme {
+  /* ---- Typography ---- */
+  --font-display: 'Playfair Display', Georgia, serif;
+  --font-body: 'Crimson Text', Georgia, serif;
+  --font-mono: 'Special Elite', 'Courier New', monospace;
+
+  /* ---- Retro Color Palette ---- */
+  --color-retro-mahogany: #5C2018;
+  --color-retro-mahogany-light: #7A3028;
+  --color-retro-mahogany-dark: #3E1510;
+  --color-retro-walnut: #3B2314;
+  --color-retro-walnut-light: #5A3A28;
+  --color-retro-parchment: #F5F0E8;
+  --color-retro-parchment-dark: #E8DFD0;
+  --color-retro-cream: #FDF8F0;
+  --color-retro-gold: #C5A55A;
+  --color-retro-gold-bright: #D4AF37;
+  --color-retro-gold-dark: #A68B3C;
+  --color-retro-burgundy: #722F37;
+  --color-retro-forest: #2D5016;
+  --color-retro-forest-light: #4A8B2A;
+  --color-retro-navy: #1B365D;
+  --color-retro-warm-black: #1A1A18;
+  --color-retro-warm-gray: #4A4540;
+  --color-retro-sepia: #704214;
+
+  /* ---- Property Colors (unchanged — game logic depends on these) ---- */
+  --color-property-brown: #8B4513;
+  --color-property-brown-light: #A0522D;
+  --color-property-brown-dark: #654321;
+  --color-property-light-blue: #87CEEB;
+  --color-property-light-blue-light: #B0E0E6;
+  --color-property-light-blue-dark: #5F9EA0;
+  --color-property-pink: #FF69B4;
+  --color-property-pink-light: #FFB6C1;
+  --color-property-pink-dark: #DB7093;
+  --color-property-orange: #FF8C00;
+  --color-property-orange-light: #FFA500;
+  --color-property-orange-dark: #FF4500;
+  --color-property-red: #DC143C;
+  --color-property-red-light: #FF6B6B;
+  --color-property-red-dark: #8B0000;
+  --color-property-yellow: #FFD700;
+  --color-property-yellow-light: #FFEC8B;
+  --color-property-yellow-dark: #DAA520;
+  --color-property-green: #228B22;
+  --color-property-green-light: #32CD32;
+  --color-property-green-dark: #006400;
+  --color-property-blue: #0000CD;
+  --color-property-blue-light: #4169E1;
+  --color-property-blue-dark: #00008B;
+  --color-property-railroad: #2F2F2F;
+  --color-property-railroad-light: #4A4A4A;
+  --color-property-railroad-dark: #1A1A1A;
+  --color-property-utility: #708090;
+  --color-property-utility-light: #A9A9A9;
+  --color-property-utility-dark: #4A5568;
+
+  /* ---- Card Type Colors (warmer) ---- */
+  --color-card-money: #2D7A4F;
+  --color-card-action: #6B3FA0;
+  --color-card-rent: #B8860B;
+  --color-card-wildcard: #C2185B;
+
+  /* ---- Board Colors (kept for compat, unused in new design) ---- */
+  --color-board-felt: #1B5E20;
+  --color-board-felt-dark: #0D3D14;
+  --color-board-felt-light: #2E7D32;
+
+  /* ---- Shadows (warmer tones) ---- */
+  --shadow-card: 0 4px 6px -1px rgba(26, 26, 24, 0.15), 0 2px 4px -1px rgba(26, 26, 24, 0.08);
+  --shadow-card-hover: 0 10px 15px -3px rgba(26, 26, 24, 0.25), 0 4px 6px -2px rgba(26, 26, 24, 0.12);
+  --shadow-card-selected: 0 20px 25px -5px rgba(26, 26, 24, 0.35), 0 10px 10px -5px rgba(26, 26, 24, 0.15);
+  --shadow-panel: 0 4px 16px rgba(26, 26, 24, 0.4), inset 0 1px 0 rgba(197, 165, 90, 0.1);
+  --shadow-embossed: 0 2px 0 rgba(26, 26, 24, 0.3), 0 4px 8px rgba(26, 26, 24, 0.2), inset 0 1px 0 rgba(255, 255, 255, 0.1);
+  --shadow-glow-gold: 0 0 15px rgba(197, 165, 90, 0.6);
+  --shadow-glow-yellow: 0 0 15px rgba(197, 165, 90, 0.6);
+  --shadow-glow-green: 0 0 15px rgba(45, 80, 22, 0.6);
+  --shadow-glow-red: 0 0 15px rgba(114, 47, 55, 0.6);
+
+  /* ---- Animations ---- */
+  --animate-turn-pulse: turn-pulse 2s ease-in-out infinite;
+  --animate-pulse-glow: pulse-glow 2.5s ease-in-out infinite;
+
+  @keyframes turn-pulse {
+    0%, 100% { opacity: 1; transform: scale(1); }
+    50% { opacity: 0.85; transform: scale(1.01); }
+  }
+
+  @keyframes pulse-glow {
+    0%, 100% { box-shadow: 0 0 5px rgba(197, 165, 90, 0.4); }
+    50% { box-shadow: 0 0 20px rgba(197, 165, 90, 0.7); }
+  }
+}
+
+/* ============================================
+   GRADIENT UTILITIES
+   All names preserved for backward compat
+   ============================================ */
+
+/* Board / table */
+@utility bg-gradient-felt {
+  background: radial-gradient(ellipse at center, #7A3028 0%, #5C2018 50%, #3E1510 100%);
+}
+
+/* Card type gradients (warmer) */
+@utility bg-gradient-money {
+  background: linear-gradient(135deg, #1B6B3A 0%, #2D7A4F 50%, #3D9B6A 100%);
+}
+
+@utility bg-gradient-action {
+  background: linear-gradient(135deg, #5A2D8C 0%, #7C3AED 50%, #9B6DFF 100%);
+}
+
+@utility bg-gradient-rent {
+  background: linear-gradient(135deg, #8B6914 0%, #B8860B 50%, #D4AF37 100%);
+}
+
+@utility bg-gradient-wildcard {
+  background: linear-gradient(135deg, #A0164B 0%, #C2185B 50%, #8B5CF6 100%);
+}
+
+/* Action-type gradients (warmer) */
+@utility bg-gradient-pass-go {
+  background: linear-gradient(135deg, #1B4F8A 0%, #2E6BB0 100%);
+}
+
+@utility bg-gradient-deal-breaker {
+  background: linear-gradient(135deg, #8B1A1A 0%, #C0392B 100%);
+}
+
+@utility bg-gradient-just-say-no {
+  background: linear-gradient(135deg, #5A2D8C 0%, #8B5CF6 100%);
+}
+
+@utility bg-gradient-debt-collector {
+  background: linear-gradient(135deg, #1B6B3A 0%, #2D7A4F 100%);
+}
+
+@utility bg-gradient-birthday {
+  background: linear-gradient(135deg, #A0164B 0%, #C2185B 100%);
+}
+
+@utility bg-gradient-sly-deal {
+  background: linear-gradient(135deg, #3D3F8F 0%, #5C5EBF 100%);
+}
+
+@utility bg-gradient-force-deal {
+  background: linear-gradient(135deg, #8B6914 0%, #B8860B 100%);
+}
+
+@utility bg-gradient-double-rent {
+  background: linear-gradient(135deg, #8B1A1A 0%, #C0392B 100%);
+}
+
+@utility bg-gradient-house {
+  background: linear-gradient(135deg, #2D5016 0%, #4A8B2A 100%);
+}
+
+@utility bg-gradient-hotel {
+  background: linear-gradient(135deg, #722F37 0%, #9B3D47 100%);
+}
+
+/* ============================================
+   SHADOW UTILITIES
+   ============================================ */
+
+@utility shadow-card {
+  box-shadow: var(--shadow-card);
+}
+
+@utility shadow-card-hover {
+  box-shadow: var(--shadow-card-hover);
+}
+
+@utility shadow-card-selected {
+  box-shadow: var(--shadow-card-selected);
+}
+
+@utility shadow-panel {
+  box-shadow: var(--shadow-panel);
+}
+
+@utility shadow-embossed {
+  box-shadow: var(--shadow-embossed);
+}
+
+@utility shadow-glow-gold {
+  box-shadow: var(--shadow-glow-gold);
+}
+
+@utility shadow-glow-yellow {
+  box-shadow: var(--shadow-glow-yellow);
+}
+
+@utility shadow-glow-green {
+  box-shadow: var(--shadow-glow-green);
+}
+
+@utility shadow-glow-red {
+  box-shadow: var(--shadow-glow-red);
+}
+
+/* ============================================
+   TEXT UTILITIES
+   ============================================ */
+
+@utility text-shadow {
+  text-shadow: 0 2px 4px rgba(26, 26, 24, 0.3);
+}
+
+@utility text-shadow-strong {
+  text-shadow: 0 2px 8px rgba(26, 26, 24, 0.5);
+}
+
+/* ============================================
+   ANIMATION UTILITIES
+   ============================================ */
+
+@utility animate-turn-pulse {
+  animation: var(--animate-turn-pulse);
+}
+
+@utility animate-pulse-glow {
+  animation: var(--animate-pulse-glow);
+}
+
+/* ============================================
+   RETRO TABLE BACKGROUND
+   CSS wood grain via layered gradients
+   ============================================ */
+
+@utility bg-retro-table {
+  background:
+    /* Fine wood grain lines */
+    repeating-linear-gradient(
+      87deg,
+      transparent 0px,
+      transparent 2px,
+      rgba(62, 21, 16, 0.08) 2px,
+      rgba(62, 21, 16, 0.08) 3px
+    ),
+    /* Broader grain bands */
+    repeating-linear-gradient(
+      89deg,
+      transparent 0px,
+      transparent 12px,
+      rgba(122, 48, 40, 0.06) 12px,
+      rgba(122, 48, 40, 0.06) 14px
+    ),
+    /* Warm radial base */
+    radial-gradient(ellipse at 50% 30%, #7A3028 0%, #5C2018 40%, #3E1510 100%);
+}
+
+/* ============================================
+   CARD BASE STYLES
+   ============================================ */
+
+.card-base {
+  position: relative;
+  border-radius: 0.5rem;
+  overflow: hidden;
+  transition: transform 0.15s ease-out, box-shadow 0.15s ease-out;
+  box-shadow: var(--shadow-card);
+  aspect-ratio: 2.5 / 3.5;
+  will-change: transform;
+  contain: layout style paint;
+  border: 1.5px solid rgba(197, 165, 90, 0.3);
+}
+
+.card-base:hover {
+  box-shadow: var(--shadow-card-hover);
+}
+
+/* Card inner border frame — gold tint */
+.card-border-frame {
+  position: absolute;
+  inset: 0.25rem;
+  border-radius: 0.375rem;
+  border: 1.5px solid rgba(197, 165, 90, 0.35);
+  pointer-events: none;
+}
+
+/* Property deed inner frame */
+.card-deed-frame {
+  position: absolute;
+  inset: 0.375rem;
+  border-radius: 0.25rem;
+  border: 1px solid rgba(166, 139, 60, 0.2);
+  pointer-events: none;
+}
+
+/* ============================================
+   VALUE BADGE — Gold coin style
+   ============================================ */
+
+.value-badge {
+  position: absolute;
+  width: 1.75rem;
+  height: 1.75rem;
+  border-radius: 9999px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 10px;
+  font-weight: bold;
+  color: #1A1A18;
+  background: linear-gradient(135deg, #D4AF37 0%, #C5A55A 50%, #A68B3C 100%);
+  border: 2px solid rgba(166, 139, 60, 0.6);
+  box-shadow: 0 2px 4px rgba(26, 26, 24, 0.2);
+}
+
+/* ============================================
+   CARD HEADER BANNER
+   ============================================ */
+
+.card-header-banner {
+  width: 100%;
+  padding: 0.375rem 0.5rem;
+  text-align: center;
+  font-family: var(--font-display);
+  font-weight: bold;
+  text-transform: uppercase;
+  letter-spacing: 0.1em;
+  color: white;
+  text-shadow: 0 1px 2px rgba(26, 26, 24, 0.4);
+}
+
+/* ============================================
+   CARD EMBLEM — Gold seal style
+   ============================================ */
+
+.card-emblem {
+  width: 3rem;
+  height: 3rem;
+  border-radius: 9999px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: radial-gradient(circle, rgba(197, 165, 90, 0.3) 0%, rgba(197, 165, 90, 0.1) 70%);
+  border: 2px solid rgba(197, 165, 90, 0.5);
+  box-shadow: 0 4px 8px rgba(26, 26, 24, 0.2);
+}
+
+/* ============================================
+   RENT TABLE — Parchment style
+   ============================================ */
+
+.rent-table {
+  background: #F5F0E8;
+  border-radius: 0.375rem;
+  padding: 0.375rem;
+  font-size: 9px;
+  font-family: var(--font-body);
+}
+
+.rent-table-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 0.125rem 0;
+  border-bottom: 1px solid rgba(112, 66, 20, 0.15);
+}
+
+.rent-table-row:last-child {
+  border-bottom: none;
+}
+
+/* ============================================
+   FLAVOR TEXT
+   ============================================ */
+
+.flavor-text {
+  font-family: var(--font-body);
+  font-style: italic;
+  font-size: 9px;
+  color: rgba(253, 248, 240, 0.8);
+  text-align: center;
+  padding: 0 0.25rem;
+}
+
+/* ============================================
+   RAINBOW BAR (multi-wildcards)
+   ============================================ */
+
+.rainbow-bar {
+  height: 0.5rem;
+  width: 100%;
+  background: linear-gradient(90deg,
+    #8B4513 0%, #8B4513 10%,
+    #87CEEB 10%, #87CEEB 20%,
+    #FF69B4 20%, #FF69B4 30%,
+    #FF8C00 30%, #FF8C00 40%,
+    #DC143C 40%, #DC143C 50%,
+    #FFD700 50%, #FFD700 60%,
+    #228B22 60%, #228B22 70%,
+    #0000CD 70%, #0000CD 80%,
+    #2F2F2F 80%, #2F2F2F 90%,
+    #708090 90%, #708090 100%
+  );
+}
+
+/* ============================================
+   GAME PANEL — Walnut + gold border
+   ============================================ */
+
+.game-panel {
+  background:
+    /* Subtle paper fiber texture */
+    repeating-linear-gradient(
+      0deg,
+      transparent 0px,
+      transparent 3px,
+      rgba(245, 240, 232, 0.02) 3px,
+      rgba(245, 240, 232, 0.02) 4px
+    ),
+    linear-gradient(135deg, #3B2314 0%, #2A1A0E 50%, #3B2314 100%);
+  border: 1.5px solid rgba(197, 165, 90, 0.35);
+  border-radius: 1rem;
+  padding: 1rem;
+  box-shadow: var(--shadow-panel);
+  contain: layout style;
+}
+
+.game-panel-highlight {
+  background: linear-gradient(135deg, rgba(59, 35, 20, 0.95) 0%, rgba(42, 26, 14, 0.95) 100%);
+  border-color: rgba(197, 165, 90, 0.5);
+}
+
+.game-panel-player {
+  background: linear-gradient(135deg, rgba(59, 35, 20, 0.95) 0%, rgba(42, 26, 14, 0.95) 100%);
+  border-color: rgba(197, 165, 90, 0.5);
+}
+
+/* ============================================
+   RETRO BUTTON SYSTEM
+   ============================================ */
+
+.btn-retro {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  padding: 0.625rem 1.25rem;
+  border-radius: 0.5rem;
+  font-family: var(--font-display);
+  font-weight: 600;
+  letter-spacing: 0.03em;
+  transition: all 0.15s ease-out;
+  box-shadow: var(--shadow-embossed);
+  border: 1.5px solid transparent;
+  cursor: pointer;
+}
+
+.btn-retro:hover {
+  transform: translateY(-1px);
+  filter: brightness(1.1);
+}
+
+.btn-retro:active {
+  transform: translateY(1px);
+  box-shadow: 0 1px 2px rgba(26, 26, 24, 0.3);
+}
+
+.btn-retro:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+  transform: none;
+  filter: grayscale(0.3);
+}
+
+.btn-retro-primary {
+  background: linear-gradient(135deg, #722F37 0%, #8B3A44 100%);
+  color: #FDF8F0;
+  border-color: rgba(197, 165, 90, 0.3);
+}
+
+.btn-retro-secondary {
+  background: linear-gradient(135deg, #2D5016 0%, #3A6B1E 100%);
+  color: #FDF8F0;
+  border-color: rgba(197, 165, 90, 0.3);
+}
+
+.btn-retro-gold {
+  background: linear-gradient(135deg, #B8960F 0%, #C5A55A 50%, #D4AF37 100%);
+  color: #1A1A18;
+  border-color: rgba(166, 139, 60, 0.5);
+}
+
+.btn-retro-navy {
+  background: linear-gradient(135deg, #1B365D 0%, #264A80 100%);
+  color: #FDF8F0;
+  border-color: rgba(197, 165, 90, 0.3);
+}
+
+/* ============================================
+   RETRO INPUT
+   ============================================ */
+
+.input-retro {
+  width: 100%;
+  padding: 0.75rem 1rem;
+  background: #F5F0E8;
+  border: 1.5px solid rgba(166, 139, 60, 0.4);
+  border-radius: 0.5rem;
+  color: #1A1A18;
+  font-family: var(--font-body);
+  font-size: 1rem;
+  transition: border-color 0.15s, box-shadow 0.15s;
+}
+
+.input-retro::placeholder {
+  color: rgba(74, 69, 64, 0.5);
+}
+
+.input-retro:focus {
+  outline: none;
+  border-color: #C5A55A;
+  box-shadow: 0 0 0 3px rgba(197, 165, 90, 0.2);
+}
+
+.input-retro-mono {
+  font-family: var(--font-mono);
+  text-align: center;
+  font-size: 1.25rem;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+}
+
+/* ============================================
+   RETRO NOISE OVERLAY (film grain)
+   ============================================ */
+
+.retro-noise {
+  position: relative;
+}
+
+.retro-noise::after {
+  content: '';
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 9999;
+  opacity: 0.03;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='200' height='200'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+}
+
+/* ============================================
+   ART DECO CORNERS
+   ============================================ */
+
+.art-deco-corners {
+  position: relative;
+}
+
+.art-deco-corners::before,
+.art-deco-corners::after {
+  content: '';
+  position: absolute;
+  width: 2rem;
+  height: 2rem;
+  border-color: rgba(197, 165, 90, 0.4);
+  pointer-events: none;
+}
+
+.art-deco-corners::before {
+  top: 0.5rem;
+  left: 0.5rem;
+  border-top: 2px solid;
+  border-left: 2px solid;
+  border-color: inherit;
+}
+
+.art-deco-corners::after {
+  bottom: 0.5rem;
+  right: 0.5rem;
+  border-bottom: 2px solid;
+  border-right: 2px solid;
+  border-color: inherit;
+}
+
+/* ============================================
+   SECTION HEADER — Gold underline
+   ============================================ */
+
+.section-header-retro {
+  position: relative;
+  padding-bottom: 0.5rem;
+}
+
+.section-header-retro::after {
+  content: '';
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  right: 0;
+  height: 2px;
+  background: linear-gradient(90deg, transparent 0%, #C5A55A 20%, #C5A55A 80%, transparent 100%);
+}
+
+/* ============================================
+   PROPERTY COLOR BACKGROUNDS
+   ============================================ */
+
+.bg-property-brown { background-color: #8B4513; }
+.bg-property-light-blue { background-color: #87CEEB; }
+.bg-property-pink { background-color: #FF69B4; }
+.bg-property-orange { background-color: #FF8C00; }
+.bg-property-red { background-color: #DC143C; }
+.bg-property-yellow { background-color: #FFD700; }
+.bg-property-green { background-color: #228B22; }
+.bg-property-blue { background-color: #0000CD; }
+.bg-property-railroad { background-color: #2F2F2F; }
+.bg-property-utility { background-color: #708090; }

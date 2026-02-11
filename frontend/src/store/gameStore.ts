@@ -1,0 +1,290 @@
+import { create } from 'zustand';
+import { io } from 'socket.io-client';
+import type { Socket } from 'socket.io-client';
+import type { 
+  PlayerGameView, 
+  Player, 
+  AnyCard, 
+  PropertySet,
+  CreateRoomData,
+  JoinRoomData,
+  PlayCardData,
+  RearrangePropertiesData,
+} from '../../../shared/types';
+
+interface GameStore {
+  // Connection
+  socket: Socket | null;
+  connected: boolean;
+  
+  // Player info
+  playerId: string | null;
+  playerName: string | null;
+  
+  // Game state
+  roomCode: string | null;
+  gameState: PlayerGameView | null;
+  
+  // UI state
+  selectedCard: AnyCard | null;
+  selectedPropertySet: PropertySet | null;
+  isMyTurn: boolean;
+  canDrawCards: boolean;
+  
+  // Actions
+  connect: () => void;
+  disconnect: () => void;
+  createRoom: (playerName: string) => Promise<void>;
+  joinRoom: (roomCode: string, playerName: string) => Promise<void>;
+  attemptReconnect: (roomCode: string, playerId: string, playerName: string) => Promise<void>;
+  startGame: () => void;
+  drawCards: () => void;
+  playCard: (data: PlayCardData) => void;
+  endTurn: () => void;
+  rearrangeProperties: (data: RearrangePropertiesData) => void;
+  selectCard: (card: AnyCard | null) => void;
+  selectPropertySet: (set: PropertySet | null) => void;
+}
+
+const BACKEND_URL = import.meta.env.VITE_BACKEND_URL || 'http://localhost:3001';
+
+export const useGameStore = create<GameStore>((set, get) => ({
+  // Initial state
+  socket: null,
+  connected: false,
+  playerId: null,
+  playerName: null,
+  roomCode: null,
+  gameState: null,
+  selectedCard: null,
+  selectedPropertySet: null,
+  isMyTurn: false,
+  canDrawCards: false,
+  
+  connect: () => {
+    const socket = io(BACKEND_URL, {
+      transports: ['websocket', 'polling'],
+      withCredentials: true,
+    });
+    
+    socket.on('connect', () => {
+      set({ connected: true });
+      console.log('Connected to server');
+    });
+    
+    socket.on('disconnect', () => {
+      set({ connected: false });
+      console.log('Disconnected from server');
+    });
+    
+    socket.on('room-created', ({ roomCode, playerId }) => {
+      set({ roomCode, playerId });
+      console.log('Room created:', roomCode, 'Player ID:', playerId);
+      
+      // Store session for reconnection
+      const playerName = get().playerName;
+      localStorage.setItem('monopoly-deal-session', JSON.stringify({
+        roomCode,
+        playerId,
+        playerName,
+        timestamp: Date.now()
+      }));
+    });
+    
+    socket.on('player-joined', (player: Player) => {
+      console.log('Player joined:', player.name);
+      // Update game state will handle the new player
+    });
+    
+    socket.on('player-left', (playerId: string) => {
+      console.log('Player left:', playerId);
+    });
+    
+    socket.on('game-started', () => {
+      console.log('Game started!');
+    });
+    
+    socket.on('game-state-update', (state: PlayerGameView) => {
+      const { playerId } = get();
+      const isMyTurn = state.currentPlayerId === playerId;
+      // Can draw cards only if it's my turn and I haven't drawn yet
+      const canDrawCards = isMyTurn && !state.cardsDrawnThisTurn;
+      
+      console.log('Game state update received:', {
+        myPlayerId: playerId,
+        currentPlayerId: state.currentPlayerId,
+        isMyTurn,
+        cardsDrawnThisTurn: state.cardsDrawnThisTurn,
+        canDrawCards,
+        turnNumber: state.turnNumber,
+        actionsLeft: state.actionsLeft,
+      });
+      
+      set({ 
+        gameState: state,
+        isMyTurn,
+        canDrawCards,
+      });
+    });
+    
+    socket.on('cards-drawn', (cards: AnyCard[]) => {
+      console.log('Drew cards:', cards);
+      set({ canDrawCards: false });
+    });
+    
+    socket.on('card-played', ({ playerId, card }) => {
+      console.log('Card played by', playerId, card);
+    });
+    
+    socket.on('turn-changed', (nextPlayerId: string) => {
+      const { playerId } = get();
+      console.log('Turn changed to:', nextPlayerId, 'My ID:', playerId);
+      // If it's now my turn, I should be able to draw cards
+      if (nextPlayerId === playerId) {
+        console.log('It is now my turn!');
+      }
+    });
+    
+    socket.on('action-request', (data) => {
+      console.log('Action requested:', data);
+      // Handle payment requests, etc.
+    });
+    
+    socket.on('game-won', (winnerId: string) => {
+      console.log('Game won by:', winnerId);
+      // Show winner modal
+    });
+    
+    socket.on('error', (message: string) => {
+      console.error('Server error:', message);
+      // Show error toast
+    });
+    
+    set({ socket });
+  },
+  
+  disconnect: () => {
+    const { socket } = get();
+    if (socket) {
+      socket.disconnect();
+      set({ socket: null, connected: false });
+    }
+  },
+  
+  createRoom: async (playerName: string) => {
+    const { socket } = get();
+    if (!socket) return;
+    
+    set({ playerName });
+    socket.emit('create-room', { playerName } as CreateRoomData);
+  },
+  
+  joinRoom: async (roomCode: string, playerName: string) => {
+    const { socket } = get();
+    if (!socket) return;
+    
+    set({ playerName, roomCode });
+    
+    // Wait for the room-joined response to get playerId
+    socket.once('room-joined', ({ playerId }) => {
+      set({ playerId });
+      
+      // Store session for reconnection
+      localStorage.setItem('monopoly-deal-session', JSON.stringify({
+        roomCode,
+        playerId,
+        playerName,
+        timestamp: Date.now()
+      }));
+    });
+    
+    socket.emit('join-room', { roomCode, playerName } as JoinRoomData);
+  },
+  
+  attemptReconnect: async (roomCode: string, playerId: string, playerName: string) => {
+    const { socket } = get();
+    if (!socket) return;
+    
+    console.log('Attempting to reconnect:', { roomCode, playerId, playerName });
+    
+    // DON'T set roomCode yet - wait for success
+    // Only set playerName as it doesn't affect connection state
+    set({ playerName });
+    
+    // Set up timeout for reconnection attempt
+    const timeoutId = setTimeout(() => {
+      console.log('Reconnection timed out');
+      socket.off('reconnect-success');
+      socket.off('reconnect-failed');
+      
+      // Clear stored session and reset state
+      localStorage.removeItem('monopoly-deal-session');
+      set({ playerId: null, roomCode: null });
+    }, 5000); // 5 second timeout
+    
+    // Listen for reconnection success
+    socket.once('reconnect-success', () => {
+      clearTimeout(timeoutId);
+      console.log('Successfully reconnected to game');
+      // NOW set the roomCode and playerId since reconnection succeeded
+      set({ roomCode, playerId });
+    });
+    
+    // Listen for reconnection failure (e.g., game not found, player not in game)
+    socket.once('reconnect-failed', (reason: string) => {
+      clearTimeout(timeoutId);
+      console.log('Reconnection failed:', reason);
+      
+      // Clear stored session if reconnection fails
+      localStorage.removeItem('monopoly-deal-session');
+      set({ playerId: null, roomCode: null });
+    });
+    
+    // Try to reconnect with existing player ID
+    socket.emit('reconnect-player', playerId, roomCode);
+  },
+  
+  startGame: () => {
+    const { socket } = get();
+    if (!socket) return;
+    
+    socket.emit('start-game');
+  },
+  
+  drawCards: () => {
+    const { socket } = get();
+    if (!socket) return;
+    
+    socket.emit('draw-cards');
+  },
+  
+  playCard: (data: PlayCardData) => {
+    const { socket } = get();
+    if (!socket) return;
+    
+    socket.emit('play-card', data);
+    set({ selectedCard: null });
+  },
+  
+  endTurn: () => {
+    const { socket } = get();
+    if (!socket) return;
+    
+    socket.emit('end-turn');
+  },
+  
+  rearrangeProperties: (data: RearrangePropertiesData) => {
+    const { socket } = get();
+    if (!socket) return;
+    
+    socket.emit('rearrange-properties', data);
+  },
+  
+  selectCard: (card: AnyCard | null) => {
+    set({ selectedCard: card });
+  },
+  
+  selectPropertySet: (propertySet: PropertySet | null) => {
+    set({ selectedPropertySet: propertySet });
+  },
+}));
