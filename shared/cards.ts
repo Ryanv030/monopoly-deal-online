@@ -1,4 +1,4 @@
-import { AnyCard, CardType, ActionType, PropertyColor, RentType } from './types';
+import { type AnyCard, CardType, ActionType, PropertyColor, RentType } from './types';
 
 export const PROPERTY_SET_SIZES: Record<PropertyColor, number> = {
   [PropertyColor.BROWN]: 2,
