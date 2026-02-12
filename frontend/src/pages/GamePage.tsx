@@ -11,6 +11,7 @@ import ActionButtons from '../components/ActionButtons';
 import Card from '../components/Card';
 import DropZone from '../components/DropZone';
 import TargetSelectionModal from '../components/TargetSelectionModal';
+import PaymentModal from '../components/PaymentModal';
 import { canDropOnAction, canDropOnDiscard } from '../dnd/dropValidation';
 import { CardType, ActionType } from '../../../shared/types';
 import type { AnyCard, PropertyColor } from '../../../shared/types';
@@ -19,7 +20,7 @@ import { trackRenderCount, logScroll } from '../utils/perfLogger';
 export default function GamePage() {
   trackRenderCount('GamePage');
 
-  const { gameState, playerId, playCard, discardCard } = useGameStore();
+  const { gameState, playerId, playCard, discardCard, pendingPayment, resolvePayment } = useGameStore();
   const [pendingActionCard, setPendingActionCard] = useState<AnyCard | null>(null);
 
   // Track scroll performance
@@ -213,6 +214,17 @@ export default function GamePage() {
           opponents={opponents}
           onConfirm={handleTargetConfirm}
           onCancel={() => setPendingActionCard(null)}
+        />
+      )}
+
+      {/* Payment Modal */}
+      {pendingPayment && gameState && (
+        <PaymentModal
+          payment={pendingPayment}
+          players={gameState.players}
+          myBank={gameState.myBank}
+          myProperties={gameState.myProperties}
+          onPay={(cardIds) => resolvePayment(pendingPayment.actionId, cardIds)}
         />
       )}
     </DndProvider>

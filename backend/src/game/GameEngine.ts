@@ -18,10 +18,33 @@ import { PROPERTY_SET_SIZES, PROPERTY_RENT_VALUES, shuffleDeck } from '../../../
 export class GameEngine {
   private gameId: string;
   private prisma: PrismaClient;
-  
+  private pendingActions: Map<string, any> = new Map();
+
   constructor(gameId: string, prisma: PrismaClient) {
     this.gameId = gameId;
     this.prisma = prisma;
+  }
+
+  storePendingAction(actionId: string, action: any) {
+    this.pendingActions.set(actionId, action);
+  }
+
+  getPendingAction(actionId: string) {
+    return this.pendingActions.get(actionId);
+  }
+
+  clearPendingAction(actionId: string) {
+    this.pendingActions.delete(actionId);
+  }
+
+  getPendingActionsForPlayer(playerId: string) {
+    const actions: any[] = [];
+    for (const [, action] of this.pendingActions) {
+      if (action.targetPlayerId === playerId) {
+        actions.push(action);
+      }
+    }
+    return actions;
   }
   
   async drawCards(playerId: string): Promise<AnyCard[]> {
@@ -258,23 +281,58 @@ export class GameEngine {
         }
       }
     } else {
-      // Create new set
       const color = card.type === CardType.PROPERTY
         ? card.color
         : (card as PropertyWildcard).colors[0];
 
-      const newSet: PropertySet = {
-        id: `set-${Date.now()}-${Math.random()}`,
-        color,
-        properties: [card],
-        hasHouse: false,
-        hasHotel: false,
-        isComplete: false,
-        maxSize: PROPERTY_SET_SIZES[color],
-        rentValue: 0,
-      };
+      // Auto-assign to existing incomplete set of same color
+      const existingSetIndex = propertySets.findIndex(
+        s => s.color === color && !s.isComplete
+      );
 
-      propertySets.push(this.updatePropertySet(newSet));
+      if (existingSetIndex !== -1) {
+        propertySets[existingSetIndex].properties.push(card);
+        propertySets[existingSetIndex] = this.updatePropertySet(propertySets[existingSetIndex]);
+
+        // Handle overflow: if set exceeds max size, move excess to new set
+        const set = propertySets[existingSetIndex];
+        if (set.properties.length > set.maxSize) {
+          const excessCards = set.properties.splice(set.maxSize);
+          propertySets[existingSetIndex] = this.updatePropertySet(set);
+
+          for (const excessCard of excessCards) {
+            const excessColor = excessCard.type === CardType.PROPERTY
+              ? (excessCard as PropertyCard).color
+              : (excessCard as PropertyWildcard).colors[0];
+
+            const overflowSet: PropertySet = {
+              id: `set-overflow-${Date.now()}-${Math.random()}`,
+              color: excessColor,
+              properties: [excessCard],
+              hasHouse: false,
+              hasHotel: false,
+              isComplete: false,
+              maxSize: PROPERTY_SET_SIZES[excessColor],
+              rentValue: 0,
+            };
+            propertySets.push(this.updatePropertySet(overflowSet));
+          }
+        }
+      } else {
+        // Create new set
+        const newSet: PropertySet = {
+          id: `set-${Date.now()}-${Math.random()}`,
+          color,
+          properties: [card],
+          hasHouse: false,
+          hasHotel: false,
+          isComplete: false,
+          maxSize: PROPERTY_SET_SIZES[color],
+          rentValue: 0,
+        };
+
+        propertySets.push(this.updatePropertySet(newSet));
+      }
     }
 
     await this.prisma.playerProperties.update({
@@ -319,40 +377,50 @@ export class GameEngine {
         }
         break;
         
-      case ActionType.DEBT_COLLECTOR:
+      case ActionType.DEBT_COLLECTOR: {
         // Request 5M from target
+        const debtActionRequest = {
+          actionId: `action-${Date.now()}`,
+          type: 'payment' as const,
+          fromPlayerId: playerId,
+          targetPlayerId: data.targetPlayerId,
+          amount: 5,
+        };
+        this.storePendingAction(debtActionRequest.actionId, debtActionRequest);
         return {
           playerId,
           card,
-          actionRequest: {
-            actionId: `action-${Date.now()}`,
-            type: 'payment',
-            fromPlayerId: playerId,
-            targetPlayerId: data.targetPlayerId,
-            amount: 5,
-          },
+          actionRequest: debtActionRequest,
         };
+      }
         
-      case ActionType.ITS_MY_BIRTHDAY:
+      case ActionType.ITS_MY_BIRTHDAY: {
         // Request 2M from all players
-        const players = await this.prisma.player.findMany({
-          where: { 
+        const birthdayPlayers = await this.prisma.player.findMany({
+          where: {
             gameId: this.gameId,
             id: { not: playerId },
           },
         });
-        
+
+        const birthdayRequests = birthdayPlayers.map(p => ({
+          actionId: `action-${Date.now()}-${p.id}`,
+          type: 'payment' as const,
+          fromPlayerId: playerId,
+          targetPlayerId: p.id,
+          amount: 2,
+        }));
+
+        for (const req of birthdayRequests) {
+          this.storePendingAction(req.actionId, req);
+        }
+
         return {
           playerId,
           card,
-          actionRequests: players.map(p => ({
-            actionId: `action-${Date.now()}-${p.id}`,
-            type: 'payment',
-            fromPlayerId: playerId,
-            targetPlayerId: p.id,
-            amount: 2,
-          })),
+          actionRequests: birthdayRequests,
         };
+      }
         
       case ActionType.HOUSE:
       case ActionType.HOTEL:
@@ -472,38 +540,47 @@ export class GameEngine {
         throw new Error('Wild rent requires a target player');
       }
 
+      const wildRentRequest = {
+        actionId: `rent-${Date.now()}`,
+        type: 'payment' as const,
+        fromPlayerId: playerId,
+        targetPlayerId: data.targetPlayerId,
+        amount: rentAmount,
+        rentColor,
+      };
+      this.storePendingAction(wildRentRequest.actionId, wildRentRequest);
+
       return {
         playerId,
         card,
-        actionRequest: {
-          actionId: `rent-${Date.now()}`,
-          type: 'payment',
-          fromPlayerId: playerId,
-          targetPlayerId: data.targetPlayerId,
-          amount: rentAmount,
-          rentColor,
-        },
+        actionRequest: wildRentRequest,
       };
     } else {
       // Standard rent targets all opponents
-      const players = await this.prisma.player.findMany({
+      const rentPlayers = await this.prisma.player.findMany({
         where: {
           gameId: this.gameId,
           id: { not: playerId },
         },
       });
 
+      const rentRequests = rentPlayers.map(p => ({
+        actionId: `rent-${Date.now()}-${p.id}`,
+        type: 'payment' as const,
+        fromPlayerId: playerId,
+        targetPlayerId: p.id,
+        amount: rentAmount,
+        rentColor,
+      }));
+
+      for (const req of rentRequests) {
+        this.storePendingAction(req.actionId, req);
+      }
+
       return {
         playerId,
         card,
-        actionRequests: players.map(p => ({
-          actionId: `rent-${Date.now()}-${p.id}`,
-          type: 'payment',
-          fromPlayerId: playerId,
-          targetPlayerId: p.id,
-          amount: rentAmount,
-          rentColor,
-        })),
+        actionRequests: rentRequests,
       };
     }
   }

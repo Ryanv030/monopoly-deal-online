@@ -232,6 +232,61 @@ export class GameManager {
     return await engine.playCard(playerId, data);
   }
   
+  async resolvePayment(socketId: string, actionId: string, paymentCardIds: string[]) {
+    const playerId = this.socketToPlayer.get(socketId);
+    const roomCode = this.socketToRoom.get(socketId);
+
+    if (!playerId || !roomCode) {
+      throw new Error('Player not found');
+    }
+
+    const engine = this.gameEngines.get(roomCode);
+    if (!engine) {
+      throw new Error('Game engine not found');
+    }
+
+    const pendingAction = engine.getPendingAction(actionId);
+    if (!pendingAction) {
+      throw new Error('Pending action not found');
+    }
+
+    if (pendingAction.targetPlayerId !== playerId) {
+      throw new Error('This payment is not addressed to you');
+    }
+
+    const result = await engine.resolvePayment(
+      playerId,
+      pendingAction.fromPlayerId,
+      pendingAction.amount,
+      paymentCardIds
+    );
+
+    engine.clearPendingAction(actionId);
+
+    return {
+      ...result,
+      actionId,
+      debtorId: playerId,
+      creditorId: pendingAction.fromPlayerId,
+    };
+  }
+
+  getPendingActionsForPlayer(socketId: string) {
+    const playerId = this.socketToPlayer.get(socketId);
+    const roomCode = this.socketToRoom.get(socketId);
+
+    if (!playerId || !roomCode) {
+      return [];
+    }
+
+    const engine = this.gameEngines.get(roomCode);
+    if (!engine) {
+      return [];
+    }
+
+    return engine.getPendingActionsForPlayer(playerId);
+  }
+
   async discardCard(socketId: string, cardId: string) {
     const playerId = this.socketToPlayer.get(socketId);
     const roomCode = this.socketToRoom.get(socketId);

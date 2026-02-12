@@ -1,15 +1,16 @@
 import { create } from 'zustand';
 import { io } from 'socket.io-client';
 import type { Socket } from 'socket.io-client';
-import type { 
-  PlayerGameView, 
-  Player, 
-  AnyCard, 
+import type {
+  PlayerGameView,
+  Player,
+  AnyCard,
   PropertySet,
   CreateRoomData,
   JoinRoomData,
   PlayCardData,
   RearrangePropertiesData,
+  PaymentActionRequest,
 } from '../../../shared/types';
 
 interface GameStore {
@@ -32,6 +33,7 @@ interface GameStore {
   canDrawCards: boolean;
   isDrawing: boolean;
   lastError: string | null;
+  pendingPayment: PaymentActionRequest | null;
 
   // Actions
   connect: () => void;
@@ -47,6 +49,7 @@ interface GameStore {
   rearrangeProperties: (data: RearrangePropertiesData) => void;
   selectCard: (card: AnyCard | null) => void;
   selectPropertySet: (set: PropertySet | null) => void;
+  resolvePayment: (actionId: string, paymentCardIds: string[]) => void;
   clearError: () => void;
 }
 
@@ -66,6 +69,7 @@ export const useGameStore = create<GameStore>((set, get) => ({
   canDrawCards: false,
   isDrawing: false,
   lastError: null,
+  pendingPayment: null,
   
   connect: () => {
     const socket = io(BACKEND_URL, {
@@ -154,7 +158,17 @@ export const useGameStore = create<GameStore>((set, get) => ({
     
     socket.on('action-request', (data) => {
       console.log('Action requested:', data);
-      // Handle payment requests, etc.
+      if (data.type === 'payment') {
+        set({ pendingPayment: data as PaymentActionRequest });
+      }
+    });
+
+    socket.on('payment-resolved', (data) => {
+      console.log('Payment resolved:', data);
+      const { pendingPayment } = get();
+      if (pendingPayment && pendingPayment.actionId === data.actionId) {
+        set({ pendingPayment: null });
+      }
     });
     
     socket.on('game-won', (winnerId: string) => {
@@ -307,6 +321,13 @@ export const useGameStore = create<GameStore>((set, get) => ({
   
   selectPropertySet: (propertySet: PropertySet | null) => {
     set({ selectedPropertySet: propertySet });
+  },
+
+  resolvePayment: (actionId: string, paymentCardIds: string[]) => {
+    const { socket } = get();
+    if (!socket) return;
+
+    socket.emit('resolve-payment', { actionId, paymentCardIds });
   },
 
   clearError: () => {

@@ -45,7 +45,7 @@ const actionStyles: Record<ActionType, { gradient: string; icon: string; flavor:
   DOUBLE_THE_RENT: {
     gradient: 'bg-gradient-double-rent',
     icon: '⚡',
-    flavor: '"Surge pricing active."',
+    flavor: '"Double trouble!"',
   },
   HOUSE: {
     gradient: 'bg-gradient-house',
@@ -59,16 +59,16 @@ const actionStyles: Record<ActionType, { gradient: string; icon: string; flavor:
   },
 };
 
-// Friendly action names
+// Official card names from the Monopoly Deal ruleset
 const actionNames: Record<ActionType, string> = {
-  PASS_GO: 'Payday',
-  SLY_DEAL: 'Sneaky Snag',
-  FORCE_DEAL: 'Swap Meet',
-  DEAL_BREAKER: 'Hostile Takeover',
-  JUST_SAY_NO: 'Veto Power',
-  DEBT_COLLECTOR: 'Repo Agent',
-  ITS_MY_BIRTHDAY: 'Party Time',
-  DOUBLE_THE_RENT: 'Surge Pricing',
+  PASS_GO: 'Pass Go',
+  SLY_DEAL: 'Sly Deal',
+  FORCE_DEAL: 'Force Deal',
+  DEAL_BREAKER: 'Deal Breaker',
+  JUST_SAY_NO: 'Just Say No',
+  DEBT_COLLECTOR: 'Debt Collector',
+  ITS_MY_BIRTHDAY: "It's My Birthday",
+  DOUBLE_THE_RENT: 'Double The Rent',
   HOUSE: 'House',
   HOTEL: 'Hotel',
 };

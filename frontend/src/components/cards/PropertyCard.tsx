@@ -48,7 +48,7 @@ export default function PropertyCard({ card, onClick, selected, size = 'full' }:
       <CardBase onClick={onClick} selected={selected} size={size} className={colors.bg}>
         <div className="card-deed-frame" />
         <div className={`card-header-banner ${colors.header}`}>
-          <span className="text-[9px] truncate block">{card.name}</span>
+          <span className="text-[9px] truncate block pl-5">{card.name}</span>
         </div>
         <ValueBadge value={card.value} position="top-left" />
         <div className="p-1 flex-1 flex flex-col justify-center">
@@ -65,7 +65,7 @@ export default function PropertyCard({ card, onClick, selected, size = 'full' }:
 
       {/* Color header banner */}
       <div className={`card-header-banner ${colors.header}`}>
-        <span className="text-xs truncate block">{card.name}</span>
+        <span className="text-xs truncate block pl-7">{card.name}</span>
       </div>
 
       {/* Property value badge */}

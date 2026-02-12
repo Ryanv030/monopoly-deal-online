@@ -169,6 +169,27 @@ export interface PendingAction {
   canBeCountered: boolean;
 }
 
+export interface PaymentActionRequest {
+  actionId: string;
+  type: 'payment';
+  fromPlayerId: string;
+  targetPlayerId: string;
+  amount: number;
+  rentColor?: PropertyColor;
+}
+
+export interface ResolvePaymentData {
+  actionId: string;
+  paymentCardIds: string[];
+}
+
+export interface PaymentResolvedData {
+  debtorId: string;
+  creditorId: string;
+  paidAmount: number;
+  actionId: string;
+}
+
 export interface SocketEvents {
   // Client to Server
   'create-room': (data: CreateRoomData) => void;
@@ -181,6 +202,7 @@ export interface SocketEvents {
   'rearrange-properties': (data: RearrangePropertiesData) => void;
   'just-say-no': (actionId: string) => void;
   'pay-request': (paymentCardIds: string[]) => void;
+  'resolve-payment': (data: ResolvePaymentData) => void;
   'reconnect-player': (playerId: string, roomCode: string) => void;
   
   // Server to Client
@@ -200,6 +222,7 @@ export interface SocketEvents {
     amount?: number; 
     card?: AnyCard;
   }) => void;
+  'payment-resolved': (data: PaymentResolvedData) => void;
   'game-won': (winnerId: string) => void;
   'error': (message: string) => void;
 }

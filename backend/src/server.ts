@@ -155,6 +155,16 @@ io.on('connection', (socket) => {
           io.to(targetSocket).emit('action-request', result.actionRequest);
         }
       }
+
+      // Handle plural action requests (standard rent, birthday)
+      if (result.actionRequests) {
+        for (const actionReq of result.actionRequests) {
+          const targetSocket = await gameManager.getSocketIdByPlayerId(actionReq.targetPlayerId);
+          if (targetSocket) {
+            io.to(targetSocket).emit('action-request', actionReq);
+          }
+        }
+      }
       
       // Update game state for all players
       const players = await gameManager.getPlayersInRoom(roomCode);
@@ -193,6 +203,35 @@ io.on('connection', (socket) => {
     } catch (error) {
       console.error('Error discarding card:', error);
       socket.emit('error', error instanceof Error ? error.message : 'Failed to discard card');
+    }
+  });
+
+  socket.on('resolve-payment', async (data) => {
+    try {
+      const roomCode = await gameManager.getRoomBySocketId(socket.id);
+      if (!roomCode) {
+        socket.emit('error', 'Room not found');
+        return;
+      }
+
+      const result = await gameManager.resolvePayment(socket.id, data.actionId, data.paymentCardIds);
+
+      io.to(roomCode).emit('payment-resolved', {
+        debtorId: result.debtorId,
+        creditorId: result.creditorId,
+        paidAmount: result.paidAmount,
+        actionId: data.actionId,
+      });
+
+      // Update game state for all players
+      const players = await gameManager.getPlayersInRoom(roomCode);
+      for (const player of players) {
+        const gameState = await gameManager.getGameState(roomCode, player.id);
+        io.to(player.socketId!).emit('game-state-update', gameState);
+      }
+    } catch (error) {
+      console.error('Error resolving payment:', error);
+      socket.emit('error', error instanceof Error ? error.message : 'Failed to resolve payment');
     }
   });
 
