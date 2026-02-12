@@ -1,3 +1,4 @@
+import { useCallback } from 'react';
 import { useDrag } from 'react-dnd';
 import { DndItemTypes } from '../dnd/constants';
 import type { DragItem } from '../dnd/constants';
@@ -13,7 +14,7 @@ interface DraggableCardProps {
 }
 
 export default function DraggableCard({ card, onClick, selected, size }: DraggableCardProps) {
-  const [{ isDragging }, dragRef] = useDrag<DragItem, void, { isDragging: boolean }>(() => ({
+  const [{ isDragging }, dragConnector] = useDrag<DragItem, void, { isDragging: boolean }>(() => ({
     type: DndItemTypes.HAND_CARD,
     item: { type: DndItemTypes.HAND_CARD, card },
     collect: (monitor) => ({
@@ -21,9 +22,14 @@ export default function DraggableCard({ card, onClick, selected, size }: Draggab
     }),
   }), [card]);
 
+  const ref = useCallback(
+    (node: HTMLDivElement | null) => { dragConnector(node); },
+    [dragConnector],
+  );
+
   return (
     <div
-      ref={dragRef}
+      ref={ref}
       style={{ opacity: isDragging ? 0.4 : 1 }}
       className="transition-opacity"
     >

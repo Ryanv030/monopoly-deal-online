@@ -1,3 +1,4 @@
+import { useCallback } from 'react';
 import { useDrop } from 'react-dnd';
 import { DndItemTypes } from '../dnd/constants';
 import type { DragItem } from '../dnd/constants';
@@ -22,7 +23,7 @@ export default function DropZone({
   invalidClassName = 'ring-2 ring-retro-burgundy shadow-glow-red',
   label,
 }: DropZoneProps) {
-  const [{ isOver, canDropItem }, dropRef] = useDrop<DragItem, void, { isOver: boolean; canDropItem: boolean }>(() => ({
+  const [{ isOver, canDropItem }, dropConnector] = useDrop<DragItem, void, { isOver: boolean; canDropItem: boolean }>(() => ({
     accept: DndItemTypes.HAND_CARD,
     drop: (item) => {
       onDrop(item.card);
@@ -34,12 +35,17 @@ export default function DropZone({
     }),
   }), [onDrop, canDrop]);
 
+  const ref = useCallback(
+    (node: HTMLDivElement | null) => { dropConnector(node); },
+    [dropConnector],
+  );
+
   const dropStateClass = isOver
     ? (canDropItem ? activeClassName : invalidClassName)
     : '';
 
   return (
-    <div ref={dropRef} className={`relative transition-all duration-150 ${className} ${dropStateClass}`}>
+    <div ref={ref} className={`relative transition-all duration-150 ${className} ${dropStateClass}`}>
       {children}
       {isOver && canDropItem && label && (
         <div className="absolute inset-0 flex items-center justify-center pointer-events-none z-20">

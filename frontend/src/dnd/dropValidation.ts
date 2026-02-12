@@ -18,7 +18,7 @@ export function canDropOnAction(card: AnyCard): boolean {
   return card.type === CardType.ACTION || card.type === CardType.RENT;
 }
 
-export function canDropOnDiscard(card: AnyCard, handSize: number): boolean {
+export function canDropOnDiscard(_card: AnyCard, handSize: number): boolean {
   return handSize > 7;
 }
 
