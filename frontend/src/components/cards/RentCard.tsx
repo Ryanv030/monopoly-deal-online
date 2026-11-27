@@ -1,23 +1,9 @@
 import CardBase from './CardBase';
 import type { CardSize } from './CardBase';
-import ValueBadge from './shared/ValueBadge';
-import ColorRing from './shared/ColorRing';
-import { RentType, PropertyColor } from '../../../../shared/types';
+import { Coin, ColourRing, Footer } from './shared/parts';
+import { RentType } from '../../../../shared/types';
 import type { RentCard as RentCardType } from '../../../../shared/types';
-
-const colorToBg: Record<PropertyColor, string> = {
-  BROWN: 'bg-property-brown',
-  LIGHT_BLUE: 'bg-property-light-blue',
-  PINK: 'bg-property-pink',
-  ORANGE: 'bg-property-orange',
-  RED: 'bg-property-red',
-  YELLOW: 'bg-property-yellow',
-  GREEN: 'bg-property-green',
-  BLUE: 'bg-property-blue',
-  RAILROAD: 'bg-property-railroad',
-  UTILITY: 'bg-property-utility',
-  WILD: 'bg-gray-500',
-};
+import { SET_COLORS, colorDisplayNames } from '../../utils/colors';
 
 interface RentCardProps {
   card: RentCardType;
@@ -26,82 +12,43 @@ interface RentCardProps {
   size?: CardSize;
 }
 
+// White face with a big ring split into the set colours it charges.
 export default function RentCard({ card, onClick, selected, size = 'full' }: RentCardProps) {
-  const isWildRent = card.rentType === RentType.WILD;
-  const bgClass = isWildRent ? 'bg-gradient-wildcard' : 'bg-gradient-rent';
+  const isAny = card.rentType === RentType.WILD || !card.colors?.length;
+  const colors = isAny ? SET_COLORS : card.colors!;
+  const title = isAny
+    ? 'Any colour'
+    : `${colorDisplayNames[colors[0]]} or ${colorDisplayNames[colors[1]].toLowerCase()}`;
+  const common = { onClick, selected, size, label: `Rent card, ${title.toLowerCase()}` };
 
   if (size === 'tiny') {
     return (
-      <CardBase onClick={onClick} selected={selected} size={size} className={bgClass}>
-        <div className="flex flex-col items-center justify-center h-full text-retro-cream">
-          <span className="font-display font-extrabold text-xs">RENT</span>
-          {!isWildRent && card.colors && (
-            <div className="flex gap-0.5 mt-1">
-              {card.colors.map(color => (
-                <div
-                  key={color}
-                  className={`w-2 h-2 rounded-full ${colorToBg[color]}`}
-                />
-              ))}
-            </div>
-          )}
-          {isWildRent && (
-            <div className="text-[7px] mt-0.5">ANY</div>
-          )}
-        </div>
-      </CardBase>
-    );
-  }
-
-  if (size === 'small') {
-    return (
-      <CardBase onClick={onClick} selected={selected} size={size} className={bgClass}>
-        <div className="card-header-banner bg-black/30">
-          <span className="text-[7px] tracking-widest">ACTION CARD</span>
-        </div>
-        <ValueBadge value={card.value} position="top-left" />
-        <ValueBadge value={card.value} position="bottom-right" />
-        <div className="flex-1 flex flex-col items-center justify-center relative">
-          <ColorRing colors={isWildRent ? 'all' : (card.colors || [])} size="sm" />
-          <div className="absolute inset-0 flex items-center justify-center">
-            <span className="font-display text-retro-cream font-extrabold text-sm text-shadow-strong bg-black/30 px-1 py-0.5 rounded">
-              RENT
-            </span>
-          </div>
+      <CardBase {...common} compact>
+        <div className="flex-1 flex flex-col items-center justify-center gap-1">
+          <ColourRing colors={colors} size={38} stroke={7}>
+            <span className="text-[8px] font-bold">Rent</span>
+          </ColourRing>
+          <span className="text-[8px] card-muted leading-none">${card.value}M</span>
         </div>
       </CardBase>
     );
   }
 
   return (
-    <CardBase onClick={onClick} selected={selected} size={size} className={bgClass}>
-      {/* ACTION CARD header */}
-      <div className="card-header-banner bg-black/30">
-        <span className="text-[10px] tracking-widest">ACTION CARD</span>
+    <CardBase {...common}>
+      <div className="flex-1 min-h-0 flex flex-col items-center gap-[8px] pt-[26px] pb-[4px] px-[12px] text-center">
+        <ColourRing colors={colors}>
+          <span className="card-action-title">Rent</span>
+        </ColourRing>
+        <p className="card-title">{title}</p>
+        <p className="card-body">
+          {isAny ? 'One player pays rent on any one of your sets.' : 'Every player pays rent on one of these sets.'}
+        </p>
       </div>
-
-      {/* Value badges */}
-      <ValueBadge value={card.value} position="top-left" />
-      <ValueBadge value={card.value} position="bottom-right" />
-
-      {/* Central rent display */}
-      <div className="flex-1 flex flex-col items-center justify-center relative">
-        <ColorRing colors={isWildRent ? 'all' : (card.colors || [])} size="lg" />
-
-        {/* RENT text overlaid */}
-        <div className="absolute inset-0 flex items-center justify-center">
-          <span className="font-display text-retro-cream font-extrabold text-xl text-shadow-strong bg-black/30 px-2 py-1 rounded">
-            RENT
-          </span>
-        </div>
-      </div>
-
-      {/* Description */}
-      <div className="text-retro-cream/90 text-[9px] text-center px-2 pb-2 leading-tight">
-        {isWildRent
-          ? 'Collect rent for ANY color property set you own.'
-          : 'Collect rent for properties in these colors.'}
-      </div>
+      <Footer>
+        <span className="card-label card-muted">{isAny ? 'Rent · one player' : 'Rent · all players'}</span>
+      </Footer>
+      <Coin value={card.value} />
     </CardBase>
   );
 }

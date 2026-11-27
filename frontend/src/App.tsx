@@ -11,6 +11,7 @@ import { useGameStore } from './store/gameStore';
 import LandingPage from './pages/LandingPage';
 import LobbyPage from './pages/LobbyPage';
 import GamePage from './pages/GamePage';
+import CardGalleryPage from './pages/CardGalleryPage';
 
 // This component handles the game route with room code parameter
 function GameContainer() {
@@ -114,8 +115,8 @@ function GameContainer() {
   if (!connected) {
     return (
       <div className="flex flex-col items-center justify-center min-h-screen p-8">
-        <div className="bg-white rounded-xl shadow-2xl p-8 max-w-2xl w-full">
-          <h1 className="text-2xl font-bold text-center mb-4 text-gray-800">
+        <div className="game-panel art-deco-corners p-8 max-w-md w-full text-center">
+          <h1 className="font-display text-2xl font-bold text-retro-gold-text">
             Connecting...
           </h1>
         </div>
@@ -132,15 +133,15 @@ function GameContainer() {
         // Still attempting reconnection, show loading
         return (
           <div className="flex flex-col items-center justify-center min-h-screen p-8">
-            <div className="bg-white rounded-xl shadow-2xl p-8 max-w-2xl w-full">
-              <h1 className="text-2xl font-bold text-center mb-4 text-gray-800">
+            <div className="game-panel art-deco-corners p-8 max-w-md w-full text-center">
+              <h1 className="font-display text-2xl font-bold mb-4 text-retro-gold-text">
                 Reconnecting to game...
               </h1>
-              <div className="text-center text-gray-600 mt-2">
-                <p>Room: {session.roomCode}</p>
+              <div className="text-retro-parchment/90 font-body mt-2">
+                <p>Room: <span className="font-mono text-retro-gold-text">{session.roomCode}</span></p>
                 <p>Player: {session.playerName}</p>
               </div>
-              <div className="mt-4 text-center text-sm text-gray-500">
+              <div className="mt-4 text-sm text-retro-parchment/70 font-body">
                 If this takes too long, the game may have ended.
               </div>
             </div>
@@ -158,7 +159,8 @@ function GameContainer() {
   }
 
   // Show lobby or game based on status
-  if (gameState?.status === 'IN_PROGRESS') {
+  // A finished game stays on the table so everyone can see who won
+  if (gameState?.status === 'IN_PROGRESS' || gameState?.status === 'COMPLETED') {
     return <GamePage />;
   } else {
     return <LobbyPage />;
@@ -196,6 +198,7 @@ function AppRouter() {
     <Routes>
       <Route path="/" element={<LandingPageWrapper />} />
       <Route path="/game/:roomCode" element={<GameContainer />} />
+      {import.meta.env.DEV && <Route path="/dev/cards" element={<CardGalleryPage />} />}
       <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>
   );

@@ -1,4 +1,5 @@
 @import "tailwindcss";
+@import "./styles/tokens.css";
 
 /* ============================================
    RETRO BOARD GAME THEME
@@ -30,44 +31,9 @@
   --color-retro-warm-black: #1A1A18;
   --color-retro-warm-gray: #4A4540;
   --color-retro-sepia: #704214;
-
-  /* ---- Property Colors (unchanged — game logic depends on these) ---- */
-  --color-property-brown: #8B4513;
-  --color-property-brown-light: #A0522D;
-  --color-property-brown-dark: #654321;
-  --color-property-light-blue: #87CEEB;
-  --color-property-light-blue-light: #B0E0E6;
-  --color-property-light-blue-dark: #5F9EA0;
-  --color-property-pink: #FF69B4;
-  --color-property-pink-light: #FFB6C1;
-  --color-property-pink-dark: #DB7093;
-  --color-property-orange: #FF8C00;
-  --color-property-orange-light: #FFA500;
-  --color-property-orange-dark: #FF4500;
-  --color-property-red: #DC143C;
-  --color-property-red-light: #FF6B6B;
-  --color-property-red-dark: #8B0000;
-  --color-property-yellow: #FFD700;
-  --color-property-yellow-light: #FFEC8B;
-  --color-property-yellow-dark: #DAA520;
-  --color-property-green: #228B22;
-  --color-property-green-light: #32CD32;
-  --color-property-green-dark: #006400;
-  --color-property-blue: #0000CD;
-  --color-property-blue-light: #4169E1;
-  --color-property-blue-dark: #00008B;
-  --color-property-railroad: #2F2F2F;
-  --color-property-railroad-light: #4A4A4A;
-  --color-property-railroad-dark: #1A1A1A;
-  --color-property-utility: #708090;
-  --color-property-utility-light: #A9A9A9;
-  --color-property-utility-dark: #4A5568;
-
-  /* ---- Card Type Colors (warmer) ---- */
-  --color-card-money: #2D7A4F;
-  --color-card-action: #6B3FA0;
-  --color-card-rent: #B8860B;
-  --color-card-wildcard: #C2185B;
+  /* Readable accents on the dark walnut panels (>= 7:1 on #2A1A0E) */
+  --color-retro-money: #8FD18B;
+  --color-retro-gold-text: #E2C27A;
 
   /* ---- Board Colors (kept for compat, unused in new design) ---- */
   --color-board-felt: #1B5E20;
@@ -108,64 +74,6 @@
 /* Board / table */
 @utility bg-gradient-felt {
   background: radial-gradient(ellipse at center, #7A3028 0%, #5C2018 50%, #3E1510 100%);
-}
-
-/* Card type gradients (warmer) */
-@utility bg-gradient-money {
-  background: linear-gradient(135deg, #1B6B3A 0%, #2D7A4F 50%, #3D9B6A 100%);
-}
-
-@utility bg-gradient-action {
-  background: linear-gradient(135deg, #5A2D8C 0%, #7C3AED 50%, #9B6DFF 100%);
-}
-
-@utility bg-gradient-rent {
-  background: linear-gradient(135deg, #8B6914 0%, #B8860B 50%, #D4AF37 100%);
-}
-
-@utility bg-gradient-wildcard {
-  background: linear-gradient(135deg, #A0164B 0%, #C2185B 50%, #8B5CF6 100%);
-}
-
-/* Action-type gradients (warmer) */
-@utility bg-gradient-pass-go {
-  background: linear-gradient(135deg, #1B4F8A 0%, #2E6BB0 100%);
-}
-
-@utility bg-gradient-deal-breaker {
-  background: linear-gradient(135deg, #8B1A1A 0%, #C0392B 100%);
-}
-
-@utility bg-gradient-just-say-no {
-  background: linear-gradient(135deg, #5A2D8C 0%, #8B5CF6 100%);
-}
-
-@utility bg-gradient-debt-collector {
-  background: linear-gradient(135deg, #1B6B3A 0%, #2D7A4F 100%);
-}
-
-@utility bg-gradient-birthday {
-  background: linear-gradient(135deg, #A0164B 0%, #C2185B 100%);
-}
-
-@utility bg-gradient-sly-deal {
-  background: linear-gradient(135deg, #3D3F8F 0%, #5C5EBF 100%);
-}
-
-@utility bg-gradient-force-deal {
-  background: linear-gradient(135deg, #8B6914 0%, #B8860B 100%);
-}
-
-@utility bg-gradient-double-rent {
-  background: linear-gradient(135deg, #8B1A1A 0%, #C0392B 100%);
-}
-
-@utility bg-gradient-house {
-  background: linear-gradient(135deg, #2D5016 0%, #4A8B2A 100%);
-}
-
-@utility bg-gradient-hotel {
-  background: linear-gradient(135deg, #722F37 0%, #9B3D47 100%);
 }
 
 /* ============================================
@@ -260,139 +168,162 @@
 }
 
 /* ============================================
-   CARD BASE STYLES
+   CARDS (Figma: Monopoly Deal, "Cards · components")
+   Faces are 140 x 196 and zoomed to the card size;
+   colours come from styles/tokens.css.
    ============================================ */
 
-.card-base {
+.card-shell {
   position: relative;
-  border-radius: 0.5rem;
-  overflow: hidden;
+  flex-shrink: 0;
+  border-radius: calc(12px * var(--card-zoom, 1));
+  box-shadow: 0 1px 2px rgba(13, 26, 20, 0.1), 0 3px 8px rgba(13, 26, 20, 0.14);
   transition: transform 0.15s ease-out, box-shadow 0.15s ease-out;
-  box-shadow: var(--shadow-card);
-  aspect-ratio: 2.5 / 3.5;
+  font-family: 'Inter', system-ui, sans-serif;
   will-change: transform;
-  contain: layout style paint;
-  border: 1.5px solid rgba(197, 165, 90, 0.3);
 }
 
-.card-base:hover {
-  box-shadow: var(--shadow-card-hover);
+.card-shell-interactive {
+  cursor: pointer;
 }
 
-/* Card inner border frame — gold tint */
-.card-border-frame {
-  position: absolute;
-  inset: 0.25rem;
-  border-radius: 0.375rem;
-  border: 1.5px solid rgba(197, 165, 90, 0.35);
-  pointer-events: none;
+.card-shell-interactive:hover {
+  transform: translateY(-4px);
+  box-shadow: 0 2px 4px rgba(13, 26, 20, 0.12), 0 10px 20px rgba(13, 26, 20, 0.22);
 }
 
-/* Property deed inner frame */
-.card-deed-frame {
-  position: absolute;
-  inset: 0.375rem;
-  border-radius: 0.25rem;
-  border: 1px solid rgba(166, 139, 60, 0.2);
-  pointer-events: none;
+.card-shell-selected,
+.card-shell-selected:hover {
+  transform: translateY(-8px);
+  box-shadow: 0 0 0 2px var(--white), 0 0 0 5px var(--brand-9), 0 10px 20px rgba(13, 26, 20, 0.25);
 }
 
-/* ============================================
-   VALUE BADGE — Gold coin style
-   ============================================ */
-
-.value-badge {
-  position: absolute;
-  width: 1.75rem;
-  height: 1.75rem;
-  border-radius: 9999px;
+.card-face {
+  position: relative;
   display: flex;
-  align-items: center;
-  justify-content: center;
-  font-size: 10px;
-  font-weight: bold;
-  color: #1A1A18;
-  background: linear-gradient(135deg, #D4AF37 0%, #C5A55A 50%, #A68B3C 100%);
-  border: 2px solid rgba(166, 139, 60, 0.6);
-  box-shadow: 0 2px 4px rgba(26, 26, 24, 0.2);
+  flex-direction: column;
+  width: 140px;
+  height: 196px;
+  zoom: var(--card-zoom, 1);
+  border-radius: 12px;
+  overflow: hidden;
+  background: var(--card-face);
+  color: var(--card-ink);
 }
 
-/* ============================================
-   CARD HEADER BANNER
-   ============================================ */
-
-.card-header-banner {
+/* Compact layout for tiny cards, drawn at their real size */
+.card-face-compact {
   width: 100%;
-  padding: 0.375rem 0.5rem;
-  text-align: center;
-  font-family: var(--font-display);
-  font-weight: bold;
-  text-transform: uppercase;
-  letter-spacing: 0.1em;
-  color: white;
-  text-shadow: 0 1px 2px rgba(26, 26, 24, 0.4);
+  height: 100%;
+  zoom: 1;
+  border-radius: 7px;
 }
 
-/* ============================================
-   CARD EMBLEM — Gold seal style
-   ============================================ */
+/* Edge drawn above the content, like an inside stroke */
+.card-face::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  border: 1px solid var(--card-edge);
+  pointer-events: none;
+  z-index: 5;
+}
 
-.card-emblem {
-  width: 3rem;
-  height: 3rem;
+.card-band {
+  width: 100%;
+  height: 56px;
+  flex-shrink: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  padding: 0 8px 8px 10px;
+  min-width: 0;
+}
+
+.card-body-area {
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  padding: 10px 10px 4px;
+}
+
+.card-footer {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  padding: 0 10px 9px;
+  flex-shrink: 0;
+}
+
+.card-coin {
+  position: absolute;
+  left: 7px;
+  top: 7px;
+  z-index: 4;
+  width: 26px;
+  height: 26px;
+  border-radius: 13px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--card-coin);
+  border: 1px solid var(--card-coin-edge);
+  color: var(--card-coin-ink);
+  font-size: 9px;
+  font-weight: 700;
+}
+
+/* Text styles (Figma card/* text styles) */
+.card-title { font-size: 12px; font-weight: 600; line-height: 15px; }
+.card-action-title { font-size: 13px; font-weight: 700; line-height: 16px; }
+.card-body { font-size: 9px; font-weight: 400; line-height: 12px; color: var(--card-ink-muted); }
+.card-value { font-size: 10px; font-weight: 600; line-height: 1; white-space: nowrap; }
+.card-label { font-size: 7.5px; font-weight: 600; line-height: 1; letter-spacing: 0.75px; text-transform: uppercase; white-space: nowrap; }
+.card-muted { color: var(--card-ink-muted); }
+
+.card-check {
+  position: absolute;
+  z-index: 10;
+  top: 4px;
+  right: 4px;
+  width: 24px;
+  height: 24px;
   border-radius: 9999px;
   display: flex;
   align-items: center;
   justify-content: center;
-  background: radial-gradient(circle, rgba(197, 165, 90, 0.3) 0%, rgba(197, 165, 90, 0.1) 70%);
-  border: 2px solid rgba(197, 165, 90, 0.5);
-  box-shadow: 0 4px 8px rgba(26, 26, 24, 0.2);
+  font-size: 13px;
+  font-weight: 700;
+  background: var(--brand-9);
+  color: var(--white);
+  box-shadow: 0 0 0 2px var(--white);
 }
 
-/* ============================================
-   RENT TABLE — Parchment style
-   ============================================ */
+.card-check-tiny { width: 18px; height: 18px; font-size: 10px; top: 3px; right: 3px; }
+.card-check-small { width: 20px; height: 20px; font-size: 11px; }
 
-.rent-table {
-  background: #F5F0E8;
-  border-radius: 0.375rem;
-  padding: 0.375rem;
-  font-size: 9px;
-  font-family: var(--font-body);
-}
+/* Action art: classes read the role steps the card sets as --a3..--a12 */
+.action-art .f3 { fill: var(--a3); }
+.action-art .f5 { fill: var(--a5); }
+.action-art .f9 { fill: var(--a9); }
+.action-art .f10 { fill: var(--a10); }
+.action-art .f11 { fill: var(--a11); }
+.action-art .fface { fill: var(--card-face); }
+.action-art .fedge { fill: var(--card-edge); }
+.action-art .s5 { stroke: var(--a5); }
+.action-art .s7 { stroke: var(--a7); }
+.action-art .s9 { stroke: var(--a9); }
+.action-art .s11 { stroke: var(--a11); }
 
-.rent-table-full {
-  padding: 0.5rem;
-  font-size: 11px;
-}
-
-.rent-table-full .rent-table-row {
-  padding: 0.1875rem 0;
-}
-
-.rent-table-row {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  padding: 0.125rem 0;
-  border-bottom: 1px solid rgba(112, 66, 20, 0.15);
-}
-
-.rent-table-row:last-child {
-  border-bottom: none;
-}
-
-/* ============================================
-   FLAVOR TEXT
-   ============================================ */
-
-.flavor-text {
-  font-family: var(--font-body);
-  font-style: italic;
-  font-size: 9px;
-  color: rgba(253, 248, 240, 0.8);
-  text-align: center;
-  padding: 0 0.25rem;
+/* Short desktop windows (1280x720 and similar): shrink the hand a little
+   so the docked hand leaves more of the table in view */
+@media (min-width: 768px) and (max-height: 800px) {
+  .hand-row {
+    zoom: 0.84;
+  }
 }
 
 /* ============================================
@@ -403,16 +334,10 @@
   height: 0.5rem;
   width: 100%;
   background: linear-gradient(90deg,
-    #8B4513 0%, #8B4513 10%,
-    #87CEEB 10%, #87CEEB 20%,
-    #FF69B4 20%, #FF69B4 30%,
-    #FF8C00 30%, #FF8C00 40%,
-    #DC143C 40%, #DC143C 50%,
-    #FFD700 50%, #FFD700 60%,
-    #228B22 60%, #228B22 70%,
-    #0000CD 70%, #0000CD 80%,
-    #2F2F2F 80%, #2F2F2F 90%,
-    #708090 90%, #708090 100%
+    var(--set-brown) 0% 10%, var(--set-light-blue) 10% 20%, var(--set-pink) 20% 30%,
+    var(--set-orange) 30% 40%, var(--set-red) 40% 50%, var(--set-yellow) 50% 60%,
+    var(--set-green) 60% 70%, var(--set-blue) 70% 80%, var(--set-railroad) 80% 90%,
+    var(--set-utility) 90% 100%
   );
 }
 
@@ -468,21 +393,28 @@
   cursor: pointer;
 }
 
-.btn-retro:hover {
+.btn-retro:hover:not(:disabled) {
   transform: translateY(-1px);
   filter: brightness(1.1);
 }
 
-.btn-retro:active {
+.btn-retro:active:not(:disabled) {
   transform: translateY(1px);
   box-shadow: 0 1px 2px rgba(26, 26, 24, 0.3);
 }
 
+.btn-retro:focus-visible {
+  outline: 2px solid #E2C27A;
+  outline-offset: 2px;
+}
+
+/* Disabled reads as clearly off: flat, desaturated, no raised shadow */
 .btn-retro:disabled {
-  opacity: 0.5;
+  opacity: 0.45;
   cursor: not-allowed;
   transform: none;
-  filter: grayscale(0.3);
+  filter: grayscale(0.7);
+  box-shadow: none;
 }
 
 .btn-retro-primary {
@@ -501,6 +433,31 @@
   background: linear-gradient(135deg, #B8960F 0%, #C5A55A 50%, #D4AF37 100%);
   color: #1A1A18;
   border-color: rgba(166, 139, 60, 0.5);
+}
+
+/* Quiet secondary action: Cancel, Keep Playing, Allow it */
+.btn-retro-ghost {
+  background: rgba(90, 58, 40, 0.35);
+  color: #F5F0E8;
+  border-color: rgba(197, 165, 90, 0.35);
+  box-shadow: none;
+}
+
+.btn-retro-ghost:hover:not(:disabled) {
+  background: rgba(90, 58, 40, 0.6);
+  border-color: rgba(197, 165, 90, 0.6);
+}
+
+/* Secondary with weight: Bank for $XM, Join Existing Room */
+.btn-retro-outline {
+  background: rgba(197, 165, 90, 0.08);
+  color: #E2C27A;
+  border-color: rgba(212, 175, 55, 0.7);
+  box-shadow: none;
+}
+
+.btn-retro-outline:hover:not(:disabled) {
+  background: rgba(197, 165, 90, 0.18);
 }
 
 .btn-retro-navy {
@@ -529,6 +486,7 @@
   color: rgba(74, 69, 64, 0.5);
 }
 
+.input-retro:focus-visible,
 .input-retro:focus {
   outline: none;
   border-color: #C5A55A;
@@ -615,16 +573,174 @@
 }
 
 /* ============================================
-   PROPERTY COLOR BACKGROUNDS
+   OPTION TILES (choices inside prompts)
    ============================================ */
 
-.bg-property-brown { background-color: #8B4513; }
-.bg-property-light-blue { background-color: #87CEEB; }
-.bg-property-pink { background-color: #FF69B4; }
-.bg-property-orange { background-color: #FF8C00; }
-.bg-property-red { background-color: #DC143C; }
-.bg-property-yellow { background-color: #FFD700; }
-.bg-property-green { background-color: #228B22; }
-.bg-property-blue { background-color: #0000CD; }
-.bg-property-railroad { background-color: #2F2F2F; }
-.bg-property-utility { background-color: #708090; }
+.option-tile {
+  border-radius: 0.5rem;
+  border: 1.5px solid rgba(197, 165, 90, 0.3);
+  background: rgba(90, 58, 40, 0.35);
+  color: #F5F0E8;
+  transition: border-color 0.15s, background-color 0.15s, box-shadow 0.15s;
+  cursor: pointer;
+}
+
+.option-tile:hover {
+  border-color: rgba(212, 175, 55, 0.7);
+  background: rgba(90, 58, 40, 0.6);
+}
+
+.option-tile:focus-visible {
+  outline: 2px solid #E2C27A;
+  outline-offset: 2px;
+}
+
+.option-tile-selected,
+.option-tile-selected:hover {
+  border-color: #D4AF37;
+  background: rgba(212, 175, 55, 0.18);
+  box-shadow: 0 0 0 1px #D4AF37, 0 0 14px rgba(212, 175, 55, 0.35);
+}
+
+/* ============================================
+   MODAL SHELL — same frame for every prompt
+   ============================================ */
+
+.modal-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 1rem;
+  background: rgba(20, 10, 6, 0.72);
+  backdrop-filter: blur(2px);
+}
+
+.modal-panel {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  max-height: calc(100vh - 2rem);
+  padding: 0;
+  overflow: hidden;
+  border-color: rgba(197, 165, 90, 0.55);
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.55), inset 0 1px 0 rgba(197, 165, 90, 0.15);
+}
+
+.modal-header {
+  padding: 1.125rem 1.25rem 0.75rem;
+  border-bottom: 1px solid rgba(197, 165, 90, 0.18);
+}
+
+.modal-eyebrow {
+  font-family: var(--font-display);
+  font-size: 0.6875rem;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: #E2C27A;
+  margin-bottom: 0.125rem;
+}
+
+.modal-body {
+  padding: 1rem 1.25rem;
+  overflow-y: auto;
+  min-height: 0;
+}
+
+.modal-footer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.875rem 1.25rem;
+  border-top: 1px solid rgba(197, 165, 90, 0.18);
+  background: rgba(26, 14, 8, 0.35);
+}
+
+.modal-label {
+  font-family: var(--font-display);
+  font-size: 0.75rem;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: rgba(245, 240, 232, 0.75);
+  margin-bottom: 0.5rem;
+}
+
+/* ============================================
+   HAND — cards share the row and overlap only
+   when there is not enough room
+   ============================================ */
+
+.hand-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.hand-slot {
+  position: relative;
+  flex: 0 0 auto;
+}
+
+@media (min-width: 768px) {
+  .hand-row {
+    flex-wrap: nowrap;
+    gap: 0;
+    padding-top: 0.75rem;
+  }
+  .hand-slot {
+    flex: 0 1 152px;
+    min-width: 44px;
+  }
+  .hand-slot:last-child {
+    flex: 0 0 auto;
+  }
+  .hand-slot:hover,
+  .hand-slot:focus-within {
+    z-index: 20;
+  }
+}
+
+/* Turn highlight: a steady gold edge, no movement */
+.turn-glow {
+  border-color: rgba(212, 175, 55, 0.85);
+  box-shadow: 0 0 0 1px rgba(212, 175, 55, 0.6), 0 0 22px rgba(212, 175, 55, 0.25), var(--shadow-panel);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+/* Bank pile: cards overlap like a real stack once the row runs out of room */
+.pile-row {
+  display: flex;
+  min-width: 0;
+}
+
+.pile-slot {
+  position: relative;
+  flex: 0 1 104px;
+  min-width: 34px;
+}
+
+.pile-slot:last-child {
+  flex: 0 0 auto;
+}
+
+.pile-slot:hover {
+  z-index: 5;
+}
+
+/* Drop zones light up while a card that fits them is being dragged */
+.drop-hint {
+  outline: 2px dashed rgba(212, 175, 55, 0.65);
+  outline-offset: 2px;
+  border-radius: 0.75rem;
+}

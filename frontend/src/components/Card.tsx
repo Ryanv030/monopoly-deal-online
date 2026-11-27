@@ -1,5 +1,5 @@
 import { CardType } from '../../../shared/types';
-import type { AnyCard, MoneyCard as MoneyCardType, PropertyCard as PropertyCardType, ActionCard as ActionCardType, RentCard as RentCardType, PropertyWildcard } from '../../../shared/types';
+import type { PropertyColor, AnyCard, MoneyCard as MoneyCardType, PropertyCard as PropertyCardType, ActionCard as ActionCardType, RentCard as RentCardType, PropertyWildcard } from '../../../shared/types';
 import type { CardSize } from './cards/CardBase';
 import MoneyCard from './cards/MoneyCard';
 import PropertyCard from './cards/PropertyCard';
@@ -15,9 +15,11 @@ interface CardProps {
   size?: CardSize;
   /** @deprecated Use size prop instead */
   small?: boolean;
+  /** For a wildcard in a set: the colour it is being used as. */
+  activeColor?: PropertyColor;
 }
 
-export default function Card({ card, onClick, selected = false, size, small = false }: CardProps) {
+export default function Card({ card, onClick, selected = false, size, small = false, activeColor }: CardProps) {
   trackRenderCount(`Card-${card.type}`);
 
   // Backward compat: if size not provided, derive from old `small` prop
@@ -34,7 +36,7 @@ export default function Card({ card, onClick, selected = false, size, small = fa
     case CardType.RENT:
       return <RentCard card={card as RentCardType} {...commonProps} />;
     case CardType.PROPERTY_WILDCARD:
-      return <WildcardCard card={card as PropertyWildcard} {...commonProps} />;
+      return <WildcardCard card={card as PropertyWildcard} activeColor={activeColor} {...commonProps} />;
     default:
       return (
         <div className="w-24 h-32 bg-gray-500 rounded-lg flex items-center justify-center text-white">

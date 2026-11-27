@@ -1,42 +1,55 @@
-export type CardSize = 'tiny' | 'small' | 'full';
+import type { CSSProperties, ReactNode } from 'react';
+
+import { CARD_DIMENSIONS, FACE_WIDTH } from './shared/cardMeta';
+import type { CardSize } from './shared/cardMeta';
+
+export type { CardSize };
 
 interface CardBaseProps {
-  children: React.ReactNode;
+  children: ReactNode;
   onClick?: () => void;
   selected?: boolean;
   size?: CardSize;
+  /**
+   * Tiny cards have their own compact layout drawn at 64 x 89 instead of a
+   * zoomed-down full face, which would be unreadable at that size.
+   */
+  compact?: boolean;
+  /** Extra classes and styles for the face (background, token overrides). */
   className?: string;
+  style?: CSSProperties;
+  label?: string;
 }
-
-const sizeClassMap: Record<CardSize, string> = {
-  tiny: 'w-16 h-[89px]',    // 64x89 - opponent areas
-  small: 'w-24 h-[134px]',  // 96x134 - bank, property sets
-  full: 'w-36 h-[201px]',   // 144x201 - hand cards
-};
 
 export default function CardBase({
   children,
   onClick,
   selected = false,
   size = 'full',
+  compact = false,
   className = '',
+  style,
+  label,
 }: CardBaseProps) {
-  const sizeClasses = sizeClassMap[size];
+  const [w, h] = CARD_DIMENSIONS[size];
+  const zoom = compact ? 1 : w / FACE_WIDTH;
 
   return (
     <div
       onClick={onClick}
-      className={`
-        card-base
-        ${sizeClasses}
-        ${onClick ? 'cursor-pointer hover:-translate-y-1 hover:scale-[1.02]' : ''}
-        ${selected ? 'ring-[3px] ring-retro-gold shadow-glow-gold -translate-y-2 scale-105' : ''}
-        ${className}
-      `}
+      aria-label={label}
+      role={onClick ? 'button' : undefined}
+      className={`card-shell ${onClick ? 'card-shell-interactive' : ''} ${selected ? 'card-shell-selected' : ''}`}
+      style={{ width: w, height: h, '--card-zoom': zoom } as CSSProperties}
     >
-      {/* Inner border frame */}
-      {size !== 'tiny' && <div className="card-border-frame" />}
-      {children}
+      <div className={`card-face ${compact ? 'card-face-compact' : ''} ${className}`} style={style}>
+        {children}
+      </div>
+      {selected && (
+        <div className={`card-check card-check-${size}`} aria-hidden="true">
+          ✓
+        </div>
+      )}
     </div>
   );
 }

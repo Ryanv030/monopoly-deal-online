@@ -1,6 +1,6 @@
+import type { CSSProperties } from 'react';
 import CardBase from './CardBase';
 import type { CardSize } from './CardBase';
-import ValueBadge from './shared/ValueBadge';
 import type { MoneyCard as MoneyCardType } from '../../../../shared/types';
 
 interface MoneyCardProps {
@@ -10,58 +10,52 @@ interface MoneyCardProps {
   size?: CardSize;
 }
 
+const moneyFace = {
+  background: 'var(--card-money-face)',
+  color: 'var(--card-money-ink)',
+  '--card-edge': 'var(--card-money-line)',
+} as CSSProperties;
+
+// Brass banknote: double rule border, centred medal, amount in the corners.
 export default function MoneyCard({ card, onClick, selected, size = 'full' }: MoneyCardProps) {
+  const amount = `${card.value}M`;
+  const common = { onClick, selected, size, label: `$${amount} money`, style: moneyFace };
+
   if (size === 'tiny') {
     return (
-      <CardBase onClick={onClick} selected={selected} size={size} className="bg-gradient-money">
-        <div className="flex flex-col items-center justify-center h-full text-retro-cream">
-          <div className="font-display font-bold text-base">M</div>
-          <div className="font-display font-extrabold text-xl text-shadow-strong">
-            {card.value}
-          </div>
+      <CardBase {...common} compact>
+        <div className="flex-1 m-[4px] rounded-[4px] border border-[var(--card-money-line)] flex items-center justify-center">
+          <span className="text-[9px] font-semibold">$</span>
+          <span className="text-[18px] font-bold tracking-[-0.02em] leading-none">{amount}</span>
         </div>
-      </CardBase>
-    );
-  }
-
-  if (size === 'small') {
-    return (
-      <CardBase onClick={onClick} selected={selected} size={size} className="bg-gradient-money">
-        <div className="flex flex-col items-center justify-center h-full text-retro-cream">
-          <div className="font-display font-bold text-lg">M</div>
-          <div className="font-display font-extrabold text-3xl text-shadow-strong">
-            {card.value}
-          </div>
-          <div className="font-display uppercase tracking-wider text-[9px] text-retro-cream/90">
-            Million
-          </div>
-        </div>
-        <ValueBadge value={card.value} position="top-left" />
-        <ValueBadge value={card.value} position="bottom-right" />
       </CardBase>
     );
   }
 
   return (
-    <CardBase onClick={onClick} selected={selected} size={size} className="bg-gradient-money">
-      <div className="flex flex-col items-center justify-center h-full text-retro-cream">
-        {/* Currency Symbol */}
-        <div className="font-display font-bold text-3xl text-retro-cream/80">M</div>
-
-        {/* Value */}
-        <div className="font-display font-extrabold text-5xl text-shadow-strong">
-          {card.value}
-        </div>
-
-        {/* Million label */}
-        <div className="font-display uppercase tracking-wider text-sm text-retro-cream/90">
-          Million
+    <CardBase {...common}>
+      <div className="flex-1 flex flex-col p-[6px] min-h-0">
+        <div className="flex-1 flex flex-col p-[3px] rounded-[8px] border border-[var(--card-money-line)] min-h-0">
+          <div className="flex-1 flex flex-col justify-between px-[8px] py-[7px] rounded-[6px] border-[0.5px] border-[var(--card-money-line)]">
+            <div className="flex items-center">
+              <span className="card-value">{amount}</span>
+              <span className="flex-1" />
+              <span className="card-label">Money</span>
+            </div>
+            <div className="flex justify-center">
+              <div className="w-[80px] h-[80px] rounded-full flex items-center justify-center gap-px bg-[var(--card-money-medal)] border-[1.5px] border-[var(--card-money-line)]">
+                <span className="text-[10px] font-semibold">$</span>
+                <span className="text-[28px] font-bold tracking-[-0.02em] leading-none">{amount}</span>
+              </div>
+            </div>
+            <div className="flex items-center">
+              <span className="card-label">Bank it</span>
+              <span className="flex-1" />
+              <span className="card-value">{amount}</span>
+            </div>
+          </div>
         </div>
       </div>
-
-      {/* Corner value badges */}
-      <ValueBadge value={card.value} position="top-left" />
-      <ValueBadge value={card.value} position="bottom-right" />
     </CardBase>
   );
 }
