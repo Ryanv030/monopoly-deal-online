@@ -10,8 +10,11 @@ import type {
   JoinRoomData,
   PlayCardData,
   RearrangePropertiesData,
-  PaymentActionRequest,
+  ActionResponse,
+  PropertyColor,
 } from '../../../shared/types';
+
+const MAX_LOG_LINES = 30;
 
 interface GameStore {
   // Connection
@@ -33,7 +36,10 @@ interface GameStore {
   canDrawCards: boolean;
   isDrawing: boolean;
   lastError: string | null;
-  pendingPayment: PaymentActionRequest | null;
+  // True once the player has asked to end their turn with more than 7 cards
+  discarding: boolean;
+  // Most recent game events, oldest first
+  log: string[];
 
   // Actions
   connect: () => void;
@@ -50,6 +56,11 @@ interface GameStore {
   selectCard: (card: AnyCard | null) => void;
   selectPropertySet: (set: PropertySet | null) => void;
   resolvePayment: (actionId: string, paymentCardIds: string[]) => void;
+  respondToAction: (actionId: string, response: ActionResponse) => void;
+  flipWildcard: (cardId: string, color: PropertyColor) => void;
+  skipPlayer: (playerId: string) => void;
+  setDiscarding: (discarding: boolean) => void;
+  leaveGame: () => void;
   clearError: () => void;
 }
 
@@ -69,8 +80,9 @@ export const useGameStore = create<GameStore>((set, get) => ({
   canDrawCards: false,
   isDrawing: false,
   lastError: null,
-  pendingPayment: null,
-  
+  discarding: false,
+  log: [],
+
   connect: () => {
     const socket = io(BACKEND_URL, {
       transports: ['websocket', 'polling'],
@@ -80,6 +92,13 @@ export const useGameStore = create<GameStore>((set, get) => ({
     socket.on('connect', () => {
       set({ connected: true });
       console.log('Connected to server');
+
+      // After a dropped connection the socket comes back with a new id, so the
+      // server has to be told again which player this is.
+      const { roomCode, playerId } = get();
+      if (roomCode && playerId) {
+        socket.emit('reconnect-player', playerId, roomCode);
+      }
     });
     
     socket.on('disconnect', () => {
@@ -130,12 +149,22 @@ export const useGameStore = create<GameStore>((set, get) => ({
         actionsLeft: state.actionsLeft,
       });
 
+      const { selectedCard, discarding } = get();
+      const stillInHand = selectedCard && state.myHand.some(c => c.id === selectedCard.id);
+
       set({
         gameState: state,
         isMyTurn,
         canDrawCards,
         isDrawing: false,
+        selectedCard: stillInHand ? selectedCard : null,
+        discarding: discarding && isMyTurn && state.myHand.length > 7,
       });
+
+      // The player asked to end their turn and has now discarded down to 7
+      if (discarding && isMyTurn && state.myHand.length <= 7 && !state.winnerId) {
+        socket.emit('end-turn');
+      }
     });
 
     socket.on('cards-drawn', (cards: AnyCard[]) => {
@@ -156,24 +185,18 @@ export const useGameStore = create<GameStore>((set, get) => ({
       }
     });
     
-    socket.on('action-request', (data) => {
-      console.log('Action requested:', data);
-      if (data.type === 'payment') {
-        set({ pendingPayment: data as PaymentActionRequest });
-      }
-    });
-
+    // Payments, steals and Just Say No prompts all come from
+    // gameState.pendingActions, so they survive a page refresh.
     socket.on('payment-resolved', (data) => {
       console.log('Payment resolved:', data);
-      const { pendingPayment } = get();
-      if (pendingPayment && pendingPayment.actionId === data.actionId) {
-        set({ pendingPayment: null });
-      }
     });
-    
+
+    socket.on('game-log', (message: string) => {
+      set({ log: [...get().log, message].slice(-MAX_LOG_LINES) });
+    });
+
     socket.on('game-won', (winnerId: string) => {
       console.log('Game won by:', winnerId);
-      // Show winner modal
     });
     
     socket.on('error', (message: string) => {
@@ -328,6 +351,54 @@ export const useGameStore = create<GameStore>((set, get) => ({
     if (!socket) return;
 
     socket.emit('resolve-payment', { actionId, paymentCardIds });
+  },
+
+  respondToAction: (actionId: string, response: ActionResponse) => {
+    const { socket } = get();
+    if (!socket) return;
+
+    socket.emit('respond-action', { actionId, response });
+  },
+
+  flipWildcard: (cardId: string, color: PropertyColor) => {
+    const { socket } = get();
+    if (!socket) return;
+
+    socket.emit('flip-wildcard', { cardId, color });
+  },
+
+  skipPlayer: (playerId: string) => {
+    const { socket } = get();
+    if (!socket) return;
+
+    socket.emit('skip-player', { playerId });
+  },
+
+  setDiscarding: (discarding: boolean) => {
+    set({ discarding, selectedCard: null });
+  },
+
+  leaveGame: () => {
+    const { socket } = get();
+    localStorage.removeItem('monopoly-deal-session');
+    set({
+      roomCode: null,
+      playerId: null,
+      gameState: null,
+      selectedCard: null,
+      selectedPropertySet: null,
+      isMyTurn: false,
+      canDrawCards: false,
+      discarding: false,
+      log: [],
+      lastError: null,
+    });
+
+    // A fresh connection, so the server stops sending this game's updates
+    if (socket) {
+      socket.disconnect();
+      socket.connect();
+    }
   },
 
   clearError: () => {

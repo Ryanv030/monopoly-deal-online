@@ -59,27 +59,28 @@ export default function LandingPage({ prefilledRoomCode }: LandingPageProps) {
             <h1 className="font-display text-4xl font-bold text-retro-gold mb-2">
               Monopoly Deal
             </h1>
-            <p className="text-retro-parchment/60 font-body">Online Multiplayer Card Game</p>
+            <p className="text-retro-parchment/80 font-body text-lg">Online Multiplayer Card Game</p>
+            <p className="text-retro-parchment/60 font-body text-sm mt-1">For 2 to 5 friends</p>
           </div>
 
           <div className="space-y-4">
             <button
               onClick={() => setMode('create')}
-              className="w-full btn-retro btn-retro-primary py-4 px-6"
+              className="w-full btn-retro btn-retro-gold py-4 px-6 text-lg"
             >
               Create New Room
             </button>
 
             <button
               onClick={() => setMode('join')}
-              className="w-full btn-retro btn-retro-secondary py-4 px-6"
+              className="w-full btn-retro btn-retro-outline py-4 px-6 text-lg"
             >
               Join Existing Room
             </button>
           </div>
 
           <div className="mt-8 text-center">
-            <p className="text-retro-parchment/40 text-sm font-body">
+            <p className="text-retro-parchment/70 text-sm font-body">
               Collect 3 complete property sets to win!
             </p>
           </div>
@@ -93,7 +94,7 @@ export default function LandingPage({ prefilledRoomCode }: LandingPageProps) {
       <div className="game-panel art-deco-corners max-w-md w-full">
         <button
           onClick={() => setMode(null)}
-          className="mb-6 text-retro-gold/60 hover:text-retro-gold transition-colors flex items-center gap-2 font-display"
+          className="mb-4 text-retro-gold-text/80 hover:text-retro-gold-text transition-colors flex items-center gap-2 font-display rounded focus-visible:outline-2 focus-visible:outline-retro-gold-text focus-visible:outline-offset-2"
         >
           <span>←</span> Back
         </button>
@@ -104,8 +105,10 @@ export default function LandingPage({ prefilledRoomCode }: LandingPageProps) {
 
         <div className="space-y-4">
           <div>
-            <label className="block text-retro-gold/80 font-display uppercase tracking-wide text-sm mb-2">Your Name</label>
+            <label htmlFor="player-name" className="block text-retro-gold-text font-display uppercase tracking-wide text-sm mb-2">Your Name</label>
             <input
+              id="player-name"
+              autoFocus
               type="text"
               placeholder="Enter your name..."
               value={playerName}
@@ -117,8 +120,9 @@ export default function LandingPage({ prefilledRoomCode }: LandingPageProps) {
 
           {mode === 'join' && (
             <div>
-              <label className="block text-retro-gold/80 font-display uppercase tracking-wide text-sm mb-2">Room Code</label>
+              <label htmlFor="room-code" className="block text-retro-gold-text font-display uppercase tracking-wide text-sm mb-2">Room Code</label>
               <input
+                id="room-code"
                 type="text"
                 placeholder="Enter room code..."
                 value={roomCode}
@@ -132,7 +136,7 @@ export default function LandingPage({ prefilledRoomCode }: LandingPageProps) {
           <button
             onClick={mode === 'create' ? handleCreateRoom : handleJoinRoom}
             disabled={!playerName.trim() || (mode === 'join' && !roomCode.trim())}
-            className="w-full btn-retro btn-retro-primary py-4 px-6 mt-6"
+            className="w-full btn-retro btn-retro-gold py-4 px-6 mt-6 text-lg"
           >
             {mode === 'create' ? 'Create Room' : 'Join Room'}
           </button>

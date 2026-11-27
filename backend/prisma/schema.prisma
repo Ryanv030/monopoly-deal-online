@@ -97,6 +97,7 @@ model GameState {
   gameId      String   @unique
   drawPile    Json     // Array of Card objects
   discardPile Json     // Array of Card objects
+  pendingState Json?   // Payments and steals still waiting on a player, and the Double The Rent flag
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt
   

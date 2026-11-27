@@ -89,6 +89,10 @@ export interface PropertySet {
   properties: (PropertyCard | PropertyWildcard)[];
   hasHouse: boolean;
   hasHotel: boolean;
+  // The actual House and Hotel cards sitting on the set, so they can be paid
+  // with. Sets saved before these existed only have the two flags above.
+  houseCard?: ActionCard;
+  hotelCard?: ActionCard;
   isComplete: boolean;
   maxSize: number;
   rentValue: number;
@@ -119,6 +123,10 @@ export interface GameState {
   winnerId: string | null;
   drawPileCount: number;
   discardPileTop?: AnyCard;
+  // Actions that are waiting on a player (payments, steals, Just Say No stand-offs)
+  pendingActions: PendingAction[];
+  // True after Double The Rent is played and before the rent card it applies to
+  doubleRentActive: boolean;
 }
 
 export interface PlayerGameView extends GameState {
@@ -145,6 +153,8 @@ export interface PlayCardData {
   paymentCardIds?: string[];
   rentColor?: PropertyColor;  // For rent cards: which color to charge rent for
   playAsMoney?: boolean;      // For action cards: bank as money instead of playing
+  myCardId?: string;          // For Force Deal: the property you give up
+  propertyColor?: PropertyColor; // For property wildcards: which color to play it as
 }
 
 export interface RearrangePropertiesData {
@@ -153,20 +163,25 @@ export interface RearrangePropertiesData {
   cardId: string;
 }
 
+export type PendingActionType = 'payment' | 'sly-deal' | 'force-deal' | 'deal-breaker';
+
+export type ActionResponse = 'accept' | 'just-say-no';
+
+// An action played against a player that has not finished resolving yet.
 export interface PendingAction {
-  id: string;
-  type: ActionType | 'payment';
-  fromPlayerId: string;
-  targetPlayerId: string;
-  originalPlayerId: string;  // The player who initiated the action chain
-  payload: {
-    amount?: number;
-    cardId?: string;
-    setId?: string;
-    rentColor?: PropertyColor;
-  };
-  justSayNoCount: number;  // Track how many times JSN has been played
-  canBeCountered: boolean;
+  actionId: string;
+  type: PendingActionType;
+  cardName: string;          // What was played, e.g. "Rent" or "Sly Deal"
+  fromPlayerId: string;      // The player who played the action
+  targetPlayerId: string;    // The player it was played against
+  awaitingPlayerId: string;  // The player who has to respond right now
+  justSayNoCount: number;    // How many Just Say No cards have been played on it
+  amount?: number;           // For payments
+  rentColor?: PropertyColor;
+  targetCardId?: string;     // Sly Deal / Force Deal: the card being taken
+  myCardId?: string;         // Force Deal: the card given in return
+  setId?: string;            // Deal Breaker: the set being taken
+  detail?: string;           // Plain-words description of what is at stake
 }
 
 export interface PaymentActionRequest {
@@ -203,6 +218,9 @@ export interface SocketEvents {
   'just-say-no': (actionId: string) => void;
   'pay-request': (paymentCardIds: string[]) => void;
   'resolve-payment': (data: ResolvePaymentData) => void;
+  'respond-action': (data: { actionId: string; response: ActionResponse }) => void;
+  'flip-wildcard': (data: { cardId: string; color: PropertyColor }) => void;
+  'skip-player': (data: { playerId: string }) => void;
   'reconnect-player': (playerId: string, roomCode: string) => void;
   
   // Server to Client
@@ -224,5 +242,6 @@ export interface SocketEvents {
   }) => void;
   'payment-resolved': (data: PaymentResolvedData) => void;
   'game-won': (winnerId: string) => void;
+  'game-log': (message: string) => void;
   'error': (message: string) => void;
 }

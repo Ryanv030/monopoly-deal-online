@@ -31,25 +31,25 @@ export default function LobbyPage() {
 
         {/* Room Code Display */}
         <div className="bg-retro-walnut/50 rounded-xl p-6 mb-6 border border-retro-gold-dark/30">
-          <p className="text-center text-retro-parchment/60 mb-2 font-display uppercase tracking-wide text-sm">Room Code</p>
+          <p className="text-center text-retro-parchment/80 mb-2 font-display uppercase tracking-wide text-sm">Room Code</p>
           <p className="text-center text-5xl font-mono font-bold text-retro-gold tracking-[0.3em]">
             {roomCode}
           </p>
           <div className="mt-4">
-            <p className="text-xs text-retro-parchment/40 text-center mb-2 font-body">Share this link to invite players:</p>
+            <p className="text-sm text-retro-parchment/75 text-center mb-2 font-body">Share this link to invite players:</p>
             <div className="flex items-center gap-2">
               <input
                 type="text"
                 value={`${window.location.origin}/game/${roomCode}`}
                 readOnly
-                className="flex-1 px-3 py-2 bg-retro-walnut/50 border border-retro-gold-dark/30 rounded-lg text-retro-parchment/80 text-sm font-mono"
+                className="flex-1 min-w-0 px-3 py-2 bg-retro-walnut/60 border border-retro-gold-dark/40 rounded-lg text-retro-parchment/90 text-sm font-mono"
                 onClick={(e) => e.currentTarget.select()}
               />
               <button
                 onClick={() => {
                   navigator.clipboard.writeText(`${window.location.origin}/game/${roomCode}`);
                 }}
-                className="btn-retro btn-retro-navy text-sm"
+                className="btn-retro btn-retro-outline text-sm"
               >
                 Copy
               </button>
@@ -61,7 +61,7 @@ export default function LobbyPage() {
         <div className="mb-6">
           <h2 className="font-display text-xl font-semibold mb-4 text-retro-cream flex items-center gap-2">
             Players
-            <span className="text-retro-parchment/60 text-sm font-normal">
+            <span className="text-retro-parchment/75 text-sm font-normal">
               ({gameState?.players.length || 0}/5)
             </span>
           </h2>
@@ -78,7 +78,7 @@ export default function LobbyPage() {
               >
                 <div className="flex items-center gap-3">
                   <div className={`w-3 h-3 rounded-full ${
-                    player.connected ? 'bg-retro-forest shadow-glow-green' : 'bg-retro-warm-gray'
+                    player.connected ? 'bg-retro-money shadow-glow-green' : 'bg-retro-warm-gray'
                   }`} />
                   <span className="font-display font-medium text-retro-cream">
                     {player.name}
@@ -99,7 +99,7 @@ export default function LobbyPage() {
             {Array.from({ length: 5 - (gameState?.players.length || 0) }).map((_, i) => (
               <div
                 key={`empty-${i}`}
-                className="bg-retro-walnut/20 rounded-xl p-4 text-retro-parchment/40 text-center border-2 border-dashed border-retro-gold-dark/15 font-body"
+                className="bg-retro-walnut/20 rounded-xl p-3 text-retro-parchment/55 text-center border-2 border-dashed border-retro-gold-dark/25 font-body"
               >
                 Waiting for player...
               </div>
@@ -112,19 +112,19 @@ export default function LobbyPage() {
           <button
             onClick={startGame}
             disabled={!canStart}
-            className="w-full btn-retro btn-retro-secondary py-4 px-6"
+            className="w-full btn-retro btn-retro-gold py-4 px-6 text-lg"
           >
             {canStart ? 'Start Game' : `Need ${2 - (gameState?.players.length || 0)} more player(s)`}
           </button>
         ) : (
-          <div className="text-center text-retro-parchment/60 bg-retro-walnut/30 py-4 px-6 rounded-xl font-body">
+          <div className="text-center text-retro-parchment/85 bg-retro-walnut/40 border border-retro-gold-dark/30 py-4 px-6 rounded-xl font-body">
             Waiting for host to start the game...
           </div>
         )}
 
         {/* Game Rules Hint */}
         <div className="mt-6 p-4 bg-retro-gold/5 rounded-xl border border-retro-gold-dark/20">
-          <p className="text-sm text-retro-gold/80 text-center font-body">
+          <p className="text-sm text-retro-gold-text text-center font-body">
             First player to collect 3 complete property sets wins!
           </p>
         </div>

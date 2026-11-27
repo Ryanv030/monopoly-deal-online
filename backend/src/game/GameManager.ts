@@ -1,29 +1,92 @@
 import { PrismaClient } from '@prisma/client';
 import { Server } from 'socket.io';
-import { 
-  Player, 
-  PlayerGameView, 
-  PlayCardData, 
+import {
+  Player,
+  PlayerGameView,
+  PlayCardData,
   AnyCard,
   PropertySet,
-  CardType,
-  ActionType,
+  PropertyColor,
+  ActionResponse,
 } from '../../../shared/types';
-import { createDeck, PROPERTY_SET_SIZES } from '../../../shared/cards';
+import { createDeck } from '../../../shared/cards';
 import { GameEngine } from './GameEngine';
+
+// How long a player has to be gone before the others may move on without them
+const SKIP_GRACE_MS = Number(process.env.SKIP_GRACE_MS ?? 15000);
 
 export class GameManager {
   private prisma: PrismaClient;
   private io: Server;
   private gameEngines: Map<string, GameEngine> = new Map();
+  private engineLoads: Map<string, Promise<GameEngine>> = new Map();
   private socketToRoom: Map<string, string> = new Map();
   private socketToPlayer: Map<string, string> = new Map();
-  
+  private roomLocks: Map<string, Promise<unknown>> = new Map();
+  // When each disconnected player dropped. Players with no entry dropped
+  // before this server started.
+  private disconnectedAt: Map<string, number> = new Map();
+  private startedAt = Date.now();
+
   constructor(prisma: PrismaClient, io: Server) {
     this.prisma = prisma;
     this.io = io;
   }
   
+  /**
+   * Runs one piece of game work at a time per room. Every move reads and then
+   * rewrites whole hands, banks and property areas, so two moves running at
+   * once could overwrite each other.
+   */
+  async runExclusive<T>(roomCode: string, work: () => Promise<T>): Promise<T> {
+    const previous = this.roomLocks.get(roomCode) ?? Promise.resolve();
+    const next = previous.then(work, work);
+    this.roomLocks.set(roomCode, next.catch(() => undefined));
+    return next;
+  }
+
+  /**
+   * The engine for a room. Engines live in memory, so after a server restart
+   * the engine for a game in progress is made again here.
+   */
+  private async getEngine(roomCode: string): Promise<GameEngine> {
+    const existing = this.gameEngines.get(roomCode);
+    if (existing) return existing;
+
+    // Several requests can arrive at once after a restart; they must all end
+    // up with the same engine.
+    let loading = this.engineLoads.get(roomCode);
+    if (!loading) {
+      loading = this.loadEngine(roomCode).finally(() => this.engineLoads.delete(roomCode));
+      this.engineLoads.set(roomCode, loading);
+    }
+    return loading;
+  }
+
+  private async loadEngine(roomCode: string): Promise<GameEngine> {
+    const game = await this.prisma.game.findUnique({ where: { roomCode } });
+    if (!game || game.status === 'WAITING') {
+      throw new Error('Game engine not found');
+    }
+
+    // Pick up any payments and steals that were waiting when the server stopped
+    const engine = new GameEngine(game.id, this.prisma);
+    await engine.restore();
+    this.gameEngines.set(roomCode, engine);
+    return engine;
+  }
+
+  private async engineFor(socketId: string) {
+    const playerId = this.socketToPlayer.get(socketId);
+    const roomCode = this.socketToRoom.get(socketId);
+
+    if (!playerId || !roomCode) {
+      throw new Error('Player not found');
+    }
+
+    return { playerId, roomCode, engine: await this.getEngine(roomCode) };
+  }
+
   async createRoom(socketId: string, playerName: string) {
     const roomCode = this.generateRoomCode();
     
@@ -75,7 +138,7 @@ export class GameManager {
   async joinRoom(socketId: string, roomCode: string, playerName: string) {
     const game = await this.prisma.game.findUnique({
       where: { roomCode },
-      include: { players: true },
+      include: { players: { orderBy: { position: 'asc' } } },
     });
     
     if (!game) {
@@ -141,14 +204,24 @@ export class GameManager {
     return this.playerToClientFormat(player, game.currentPlayerId);
   }
   
-  async startGame(roomCode: string) {
+  async startGame(roomCode: string, socketId: string) {
     const game = await this.prisma.game.findUnique({
       where: { roomCode },
-      include: { players: true },
+      include: { players: { orderBy: { position: 'asc' } } },
     });
     
     if (!game) {
       throw new Error('Game not found');
+    }
+
+    if (game.status !== 'WAITING') {
+      throw new Error('Game has already started');
+    }
+
+    const starterId = this.socketToPlayer.get(socketId);
+    const starter = game.players.find(p => p.id === starterId);
+    if (!starter?.isHost) {
+      throw new Error('Only the host can start the game');
     }
     
     if (game.players.length < 2) {
@@ -183,6 +256,7 @@ export class GameManager {
         currentPlayerId: firstPlayer.id,
         turnNumber: 1,
         actionsLeft: 3,
+        cardsDrawnThisTurn: false,
       },
     });
     
@@ -201,124 +275,99 @@ export class GameManager {
   }
   
   async drawCards(socketId: string): Promise<AnyCard[]> {
-    const playerId = this.socketToPlayer.get(socketId);
-    const roomCode = this.socketToRoom.get(socketId);
-    
-    if (!playerId || !roomCode) {
-      throw new Error('Player not found');
-    }
-    
-    const engine = this.gameEngines.get(roomCode);
-    if (!engine) {
-      throw new Error('Game engine not found');
-    }
-    
+    const { playerId, engine } = await this.engineFor(socketId);
     return await engine.drawCards(playerId);
   }
-  
+
   async playCard(socketId: string, data: PlayCardData) {
-    const playerId = this.socketToPlayer.get(socketId);
-    const roomCode = this.socketToRoom.get(socketId);
-    
-    if (!playerId || !roomCode) {
-      throw new Error('Player not found');
-    }
-    
-    const engine = this.gameEngines.get(roomCode);
-    if (!engine) {
-      throw new Error('Game engine not found');
-    }
-    
+    const { playerId, engine } = await this.engineFor(socketId);
     return await engine.playCard(playerId, data);
   }
-  
+
   async resolvePayment(socketId: string, actionId: string, paymentCardIds: string[]) {
-    const playerId = this.socketToPlayer.get(socketId);
-    const roomCode = this.socketToRoom.get(socketId);
-
-    if (!playerId || !roomCode) {
-      throw new Error('Player not found');
-    }
-
-    const engine = this.gameEngines.get(roomCode);
-    if (!engine) {
-      throw new Error('Game engine not found');
-    }
-
-    const pendingAction = engine.getPendingAction(actionId);
-    if (!pendingAction) {
-      throw new Error('Pending action not found');
-    }
-
-    if (pendingAction.targetPlayerId !== playerId) {
-      throw new Error('This payment is not addressed to you');
-    }
-
-    const result = await engine.resolvePayment(
-      playerId,
-      pendingAction.fromPlayerId,
-      pendingAction.amount,
-      paymentCardIds
-    );
-
-    engine.clearPendingAction(actionId);
-
-    return {
-      ...result,
-      actionId,
-      debtorId: playerId,
-      creditorId: pendingAction.fromPlayerId,
-    };
+    const { playerId, engine } = await this.engineFor(socketId);
+    return await engine.payPendingAction(playerId, actionId, paymentCardIds || []);
   }
 
-  getPendingActionsForPlayer(socketId: string) {
-    const playerId = this.socketToPlayer.get(socketId);
-    const roomCode = this.socketToRoom.get(socketId);
-
-    if (!playerId || !roomCode) {
-      return [];
+  async respondToAction(socketId: string, actionId: string, response: ActionResponse) {
+    const { playerId, engine } = await this.engineFor(socketId);
+    if (response !== 'accept' && response !== 'just-say-no') {
+      throw new Error('Unknown response');
     }
+    return await engine.respondToAction(playerId, actionId, response);
+  }
 
-    const engine = this.gameEngines.get(roomCode);
-    if (!engine) {
-      return [];
-    }
-
-    return engine.getPendingActionsForPlayer(playerId);
+  async flipWildcard(socketId: string, cardId: string, color: PropertyColor) {
+    const { playerId, engine } = await this.engineFor(socketId);
+    return await engine.flipWildcard(playerId, cardId, color);
   }
 
   async discardCard(socketId: string, cardId: string) {
-    const playerId = this.socketToPlayer.get(socketId);
-    const roomCode = this.socketToRoom.get(socketId);
-
-    if (!playerId || !roomCode) {
-      throw new Error('Player not found');
-    }
-
-    const engine = this.gameEngines.get(roomCode);
-    if (!engine) {
-      throw new Error('Game engine not found');
-    }
-
+    const { playerId, engine } = await this.engineFor(socketId);
     return await engine.discardCard(playerId, cardId);
   }
 
   async endTurn(socketId: string): Promise<string> {
-    const playerId = this.socketToPlayer.get(socketId);
-    const roomCode = this.socketToRoom.get(socketId);
-    
-    if (!playerId || !roomCode) {
-      throw new Error('Player not found');
-    }
-    
-    const engine = this.gameEngines.get(roomCode);
-    if (!engine) {
-      throw new Error('Game engine not found');
-    }
-    
+    const { playerId, engine } = await this.engineFor(socketId);
     return await engine.endTurn(playerId);
   }
-  
+
+  /**
+   * Moves the game on without a player who has disconnected: anything waiting
+   * on them is settled, and if it is their turn it is ended. Any other player
+   * at the table can ask for this.
+   */
+  async skipPlayer(socketId: string, absentPlayerId: string) {
+    const { playerId, roomCode, engine } = await this.engineFor(socketId);
+
+    if (playerId === absentPlayerId) {
+      throw new Error('You cannot skip yourself');
+    }
+
+    const game = await this.prisma.game.findUnique({
+      where: { roomCode },
+      include: { players: true },
+    });
+    const absent = game?.players.find(p => p.id === absentPlayerId);
+    if (!game || !absent) {
+      throw new Error('Player not found');
+    }
+    if (absent.connectionStatus === 'CONNECTED') {
+      throw new Error(`${absent.name} is connected`);
+    }
+
+    const goneFor = Date.now() - (this.disconnectedAt.get(absentPlayerId) ?? this.startedAt);
+    if (goneFor < SKIP_GRACE_MS) {
+      const seconds = Math.ceil((SKIP_GRACE_MS - goneFor) / 1000);
+      throw new Error(`${absent.name} just dropped. Give them ${seconds} more seconds to reconnect.`);
+    }
+
+    const settled = await engine.answerForAbsentPlayer(absentPlayerId);
+    const wasTheirTurn = game.currentPlayerId === absentPlayerId;
+    if (!wasTheirTurn && settled === 0) {
+      throw new Error(`Nothing is waiting on ${absent.name}`);
+    }
+
+    const nextPlayerId = wasTheirTurn ? await engine.skipTurn(absentPlayerId) : null;
+    return { nextPlayerId };
+  }
+
+  /**
+   * Every connection is gone when the server starts, whatever the database
+   * says. Players are marked connected again as their browsers reconnect.
+   */
+  async markEveryoneDisconnected() {
+    await this.prisma.player.updateMany({
+      where: { connectionStatus: 'CONNECTED' },
+      data: { connectionStatus: 'DISCONNECTED', socketId: null },
+    });
+  }
+
+  /** Log lines written by the engine since the last call. */
+  drainLog(roomCode: string): string[] {
+    return this.gameEngines.get(roomCode)?.drainLog() ?? [];
+  }
+
   async getGameState(roomCode: string, playerId: string): Promise<PlayerGameView> {
     const game = await this.prisma.game.findUnique({
       where: { roomCode },
@@ -329,6 +378,7 @@ export class GameManager {
             bank: true,
             properties: true,
           },
+          orderBy: { position: 'asc' },
         },
         gameState: true,
       },
@@ -357,7 +407,8 @@ export class GameManager {
     }));
     
     const currentPlayerIndex = game.players.findIndex(p => p.id === game.currentPlayerId);
-    
+    const engine = game.status === 'WAITING' ? undefined : await this.getEngine(roomCode);
+
     return {
       roomCode,
       status: game.status as any,
@@ -370,6 +421,8 @@ export class GameManager {
       winnerId: game.winnerId,
       drawPileCount: (game.gameState?.drawPile as unknown as AnyCard[])?.length || 0,
       discardPileTop: (game.gameState?.discardPile as unknown as AnyCard[])?.[0],
+      pendingActions: engine?.getPendingActions() ?? [],
+      doubleRentActive: engine?.isDoubleRentActive() ?? false,
       myHand: (player.hand?.cards as unknown as AnyCard[]) || [],
       myBank: (player.bank?.cards as unknown as AnyCard[]) || [],
       myProperties: (player.properties?.propertySets as unknown as PropertySet[]) || [],
@@ -379,16 +432,16 @@ export class GameManager {
   async checkWinCondition(roomCode: string): Promise<string | null> {
     const engine = this.gameEngines.get(roomCode);
     if (!engine) {
-      throw new Error('Game engine not found');
+      return null;
     }
-    
+
     return await engine.checkWinner();
   }
   
   async getPlayersInRoom(roomCode: string) {
     const game = await this.prisma.game.findUnique({
       where: { roomCode },
-      include: { players: true },
+      include: { players: { orderBy: { position: 'asc' } } },
     });
     
     return game?.players || [];
@@ -412,22 +465,40 @@ export class GameManager {
   
   async handleDisconnect(socketId: string) {
     const playerId = this.socketToPlayer.get(socketId);
-    
-    if (playerId) {
-      await this.prisma.player.update({
-        where: { id: playerId },
-        data: {
-          connectionStatus: 'DISCONNECTED',
-          socketId: null,
-        },
-      });
-    }
-    
+    const roomCode = this.socketToRoom.get(socketId);
+
     this.socketToRoom.delete(socketId);
     this.socketToPlayer.delete(socketId);
+
+    if (!playerId || !roomCode) {
+      return null;
+    }
+
+    // Only mark the player as gone if this was still their current connection.
+    // After a refresh the new connection can arrive before the old one closes.
+    const updated = await this.prisma.player.updateMany({
+      where: { id: playerId, socketId },
+      data: {
+        connectionStatus: 'DISCONNECTED',
+        socketId: null,
+      },
+    });
+
+    if (updated.count === 0) return null;
+
+    this.disconnectedAt.set(playerId, Date.now());
+    return { playerId, roomCode };
   }
   
   async reconnectPlayer(socketId: string, playerId: string, roomCode: string) {
+    // Drop any older connection this player still has on record
+    for (const [oldSocketId, id] of this.socketToPlayer) {
+      if (id === playerId && oldSocketId !== socketId) {
+        this.socketToPlayer.delete(oldSocketId);
+        this.socketToRoom.delete(oldSocketId);
+      }
+    }
+
     await this.prisma.player.update({
       where: { id: playerId },
       data: {
@@ -438,6 +509,7 @@ export class GameManager {
     
     this.socketToRoom.set(socketId, roomCode);
     this.socketToPlayer.set(socketId, playerId);
+    this.disconnectedAt.delete(playerId);
   }
   
   async getPlayerById(playerId: string) {

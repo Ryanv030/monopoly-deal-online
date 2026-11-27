@@ -49,9 +49,60 @@ app.get('/test-cors', (req, res) => {
   });
 });
 
+// Sends every connected player in the room their own view of the game
+async function broadcastState(roomCode: string) {
+  const players = await gameManager.getPlayersInRoom(roomCode);
+  for (const player of players) {
+    if (!player.socketId) continue;
+    const gameState = await gameManager.getGameState(roomCode, player.id);
+    io.to(player.socketId).emit('game-state-update', gameState);
+  }
+}
+
+// After any move: check for a winner, send out the log lines and the new state
+async function publish(roomCode: string) {
+  const winner = await gameManager.checkWinCondition(roomCode);
+  for (const line of gameManager.drainLog(roomCode)) {
+    io.to(roomCode).emit('game-log', line);
+  }
+  await broadcastState(roomCode);
+  if (winner) {
+    io.to(roomCode).emit('game-won', winner);
+  }
+}
+
 io.on('connection', (socket) => {
   console.log(`Client connected: ${socket.id}`);
-  
+
+  // Registers a handler for a move in a game that has started. Moves in the
+  // same room run one at a time, and every player gets the new state after.
+  const onMove = (
+    event: string,
+    failMessage: string,
+    handler: (roomCode: string, data: any) => Promise<void>
+  ) => {
+    socket.on(event, async (data: any) => {
+      try {
+        const roomCode = await gameManager.getRoomBySocketId(socket.id);
+        if (!roomCode) {
+          socket.emit('error', 'Room not found');
+          return;
+        }
+
+        await gameManager.runExclusive(roomCode, async () => {
+          try {
+            await handler(roomCode, data);
+          } finally {
+            await publish(roomCode);
+          }
+        });
+      } catch (error) {
+        console.error(`Error handling ${event}:`, error);
+        socket.emit('error', error instanceof Error ? error.message : failMessage);
+      }
+    });
+  };
+
   socket.on('create-room', async (data) => {
     try {
       const result = await gameManager.createRoom(socket.id, data.playerName);
@@ -69,23 +120,19 @@ io.on('connection', (socket) => {
   
   socket.on('join-room', async (data) => {
     try {
-      const player = await gameManager.joinRoom(socket.id, data.roomCode, data.playerName);
-      socket.join(data.roomCode);
-      
+      const roomCode = String(data.roomCode || '').toUpperCase();
+      const player = await gameManager.runExclusive(roomCode, () =>
+        gameManager.joinRoom(socket.id, roomCode, data.playerName)
+      );
+      socket.join(roomCode);
+
       // Send player ID back to the joiner
       socket.emit('room-joined', { playerId: player.id });
-      
+
       // Notify all players in the room about the new player
-      io.to(data.roomCode).emit('player-joined', player);
-      
-      // Send updated game state to all players in the room
-      const players = await gameManager.getPlayersInRoom(data.roomCode);
-      for (const p of players) {
-        if (p.socketId) {
-          const gameState = await gameManager.getGameState(data.roomCode, p.id);
-          io.to(p.socketId).emit('game-state-update', gameState);
-        }
-      }
+      io.to(roomCode).emit('player-joined', player);
+
+      await broadcastState(roomCode);
     } catch (error) {
       console.error('Error joining room:', error);
       socket.emit('error', error instanceof Error ? error.message : 'Failed to join room');
@@ -99,185 +146,70 @@ io.on('connection', (socket) => {
         socket.emit('error', 'Room not found');
         return;
       }
-      
-      await gameManager.startGame(roomCode);
+
+      await gameManager.runExclusive(roomCode, () => gameManager.startGame(roomCode, socket.id));
       io.to(roomCode).emit('game-started');
-      
-      const players = await gameManager.getPlayersInRoom(roomCode);
-      for (const player of players) {
-        const gameState = await gameManager.getGameState(roomCode, player.id);
-        io.to(player.socketId!).emit('game-state-update', gameState);
-      }
+      await broadcastState(roomCode);
     } catch (error) {
       console.error('Error starting game:', error);
       socket.emit('error', error instanceof Error ? error.message : 'Failed to start game');
     }
   });
-  
-  socket.on('draw-cards', async () => {
-    try {
-      const roomCode = await gameManager.getRoomBySocketId(socket.id);
-      if (!roomCode) {
-        socket.emit('error', 'Room not found');
-        return;
-      }
-      
-      const cards = await gameManager.drawCards(socket.id);
-      socket.emit('cards-drawn', cards);
-      
-      // Update game state for all players after drawing
-      const players = await gameManager.getPlayersInRoom(roomCode);
-      for (const player of players) {
-        const gameState = await gameManager.getGameState(roomCode, player.id);
-        io.to(player.socketId!).emit('game-state-update', gameState);
-      }
-    } catch (error) {
-      console.error('Error drawing cards:', error);
-      socket.emit('error', error instanceof Error ? error.message : 'Failed to draw cards');
-    }
-  });
-  
-  socket.on('play-card', async (data) => {
-    try {
-      const roomCode = await gameManager.getRoomBySocketId(socket.id);
-      if (!roomCode) {
-        socket.emit('error', 'Room not found');
-        return;
-      }
-      
-      const result = await gameManager.playCard(socket.id, data);
-      io.to(roomCode).emit('card-played', result);
-      
-      // Check for action requests (like payment requests)
-      if (result.actionRequest) {
-        const targetSocket = await gameManager.getSocketIdByPlayerId(result.actionRequest.targetPlayerId);
-        if (targetSocket) {
-          io.to(targetSocket).emit('action-request', result.actionRequest);
-        }
-      }
 
-      // Handle plural action requests (standard rent, birthday)
-      if (result.actionRequests) {
-        for (const actionReq of result.actionRequests) {
-          const targetSocket = await gameManager.getSocketIdByPlayerId(actionReq.targetPlayerId);
-          if (targetSocket) {
-            io.to(targetSocket).emit('action-request', actionReq);
-          }
-        }
-      }
-      
-      // Update game state for all players
-      const players = await gameManager.getPlayersInRoom(roomCode);
-      for (const player of players) {
-        const gameState = await gameManager.getGameState(roomCode, player.id);
-        io.to(player.socketId!).emit('game-state-update', gameState);
-      }
-      
-      // Check for winner
-      const winner = await gameManager.checkWinCondition(roomCode);
-      if (winner) {
-        io.to(roomCode).emit('game-won', winner);
-      }
-    } catch (error) {
-      console.error('Error playing card:', error);
-      socket.emit('error', error instanceof Error ? error.message : 'Failed to play card');
-    }
-  });
-  
-  socket.on('discard-card', async (data) => {
-    try {
-      const roomCode = await gameManager.getRoomBySocketId(socket.id);
-      if (!roomCode) {
-        socket.emit('error', 'Room not found');
-        return;
-      }
-
-      await gameManager.discardCard(socket.id, data.cardId);
-
-      // Update game state for all players
-      const players = await gameManager.getPlayersInRoom(roomCode);
-      for (const player of players) {
-        const gameState = await gameManager.getGameState(roomCode, player.id);
-        io.to(player.socketId!).emit('game-state-update', gameState);
-      }
-    } catch (error) {
-      console.error('Error discarding card:', error);
-      socket.emit('error', error instanceof Error ? error.message : 'Failed to discard card');
-    }
+  onMove('draw-cards', 'Failed to draw cards', async () => {
+    const cards = await gameManager.drawCards(socket.id);
+    socket.emit('cards-drawn', cards);
   });
 
-  socket.on('resolve-payment', async (data) => {
-    try {
-      const roomCode = await gameManager.getRoomBySocketId(socket.id);
-      if (!roomCode) {
-        socket.emit('error', 'Room not found');
-        return;
-      }
-
-      const result = await gameManager.resolvePayment(socket.id, data.actionId, data.paymentCardIds);
-
-      io.to(roomCode).emit('payment-resolved', {
-        debtorId: result.debtorId,
-        creditorId: result.creditorId,
-        paidAmount: result.paidAmount,
-        actionId: data.actionId,
-      });
-
-      // Update game state for all players
-      const players = await gameManager.getPlayersInRoom(roomCode);
-      for (const player of players) {
-        const gameState = await gameManager.getGameState(roomCode, player.id);
-        io.to(player.socketId!).emit('game-state-update', gameState);
-      }
-    } catch (error) {
-      console.error('Error resolving payment:', error);
-      socket.emit('error', error instanceof Error ? error.message : 'Failed to resolve payment');
-    }
+  onMove('play-card', 'Failed to play card', async (roomCode, data) => {
+    const result = await gameManager.playCard(socket.id, data);
+    io.to(roomCode).emit('card-played', { playerId: result.playerId, card: result.card });
   });
 
-  socket.on('end-turn', async () => {
-    try {
-      const roomCode = await gameManager.getRoomBySocketId(socket.id);
-      if (!roomCode) {
-        socket.emit('error', 'Room not found');
-        return;
-      }
-      
-      const nextPlayerId = await gameManager.endTurn(socket.id);
-      
-      // Small delay to ensure database is fully updated
-      await new Promise(resolve => setTimeout(resolve, 200));
-      
-      // Update game state for all players FIRST
-      const players = await gameManager.getPlayersInRoom(roomCode);
-      for (const player of players) {
-        const gameState = await gameManager.getGameState(roomCode, player.id);
-        console.log(`Sending game state to ${player.name}:`, {
-          isTheirTurn: gameState.currentPlayerId === player.id,
-          cardsDrawnThisTurn: gameState.cardsDrawnThisTurn,
-          currentPlayerId: gameState.currentPlayerId,
-        });
-        io.to(player.socketId!).emit('game-state-update', gameState);
-      }
-      
-      // Then emit turn-changed event AFTER game states are sent
+  onMove('discard-card', 'Failed to discard card', async (_roomCode, data) => {
+    await gameManager.discardCard(socket.id, data.cardId);
+  });
+
+  onMove('resolve-payment', 'Failed to resolve payment', async (roomCode, data) => {
+    const result = await gameManager.resolvePayment(socket.id, data.actionId, data.paymentCardIds);
+    io.to(roomCode).emit('payment-resolved', {
+      debtorId: result.debtorId,
+      creditorId: result.creditorId,
+      paidAmount: result.paidAmount,
+      actionId: data.actionId,
+    });
+  });
+
+  // Answer an action played against you: accept it, or play Just Say No
+  onMove('respond-action', 'Failed to respond', async (_roomCode, data) => {
+    await gameManager.respondToAction(socket.id, data.actionId, data.response);
+  });
+
+  // Move one of your wildcards on the table to another color
+  onMove('flip-wildcard', 'Failed to move wildcard', async (_roomCode, data) => {
+    await gameManager.flipWildcard(socket.id, data.cardId, data.color);
+  });
+
+  // Move on without a player who has disconnected
+  onMove('skip-player', 'Failed to skip player', async (roomCode, data) => {
+    const { nextPlayerId } = await gameManager.skipPlayer(socket.id, data?.playerId);
+    if (nextPlayerId) {
       io.to(roomCode).emit('turn-changed', nextPlayerId);
-    } catch (error) {
-      console.error('Error ending turn:', error);
-      socket.emit('error', error instanceof Error ? error.message : 'Failed to end turn');
     }
   });
-  
+
+  onMove('end-turn', 'Failed to end turn', async (roomCode) => {
+    const nextPlayerId = await gameManager.endTurn(socket.id);
+    io.to(roomCode).emit('turn-changed', nextPlayerId);
+  });
+
   socket.on('disconnect', async () => {
     console.log(`Client disconnected: ${socket.id}`);
     try {
-      await gameManager.handleDisconnect(socket.id);
-      const roomCode = await gameManager.getRoomBySocketId(socket.id);
-      if (roomCode) {
-        const playerId = await gameManager.getPlayerIdBySocketId(socket.id);
-        if (playerId) {
-          io.to(roomCode).emit('player-left', playerId);
-        }
+      const left = await gameManager.handleDisconnect(socket.id);
+      if (left) {
+        io.to(left.roomCode).emit('player-left', left.playerId);
+        await broadcastState(left.roomCode);
       }
     } catch (error) {
       console.error('Error handling disconnect:', error);
@@ -296,8 +228,6 @@ io.on('connection', (socket) => {
         return;
       }
       
-      console.log(`Found player: ${player.name}`);
-      
       // Verify the room exists
       const game = await gameManager.getGameByRoomCode(roomCode);
       if (!game) {
@@ -305,8 +235,6 @@ io.on('connection', (socket) => {
         socket.emit('reconnect-failed', 'Game not found');
         return;
       }
-      
-      console.log(`Found game: ${game.roomCode}, Status: ${game.status}`);
       
       // Verify the player is in this game
       if (player.gameId !== game.id) {
@@ -326,10 +254,10 @@ io.on('connection', (socket) => {
       
       // Notify other players
       io.to(roomCode).emit('player-reconnected', playerId);
-      
-      // Send current game state
-      const gameState = await gameManager.getGameState(roomCode, playerId);
-      socket.emit('game-state-update', gameState);
+
+      // Everyone gets fresh state: the returning player needs the whole game,
+      // the others need to see them back online
+      await broadcastState(roomCode);
     } catch (error) {
       console.error('Error reconnecting player:', error);
       socket.emit('reconnect-failed', error instanceof Error ? error.message : 'Failed to reconnect');
@@ -339,6 +267,12 @@ io.on('connection', (socket) => {
 
 const PORT = process.env.PORT || 3001;
 
-httpServer.listen(PORT, () => {
-  console.log(`Server running on port ${PORT}`);
-});
+// No browser is connected yet, so nobody should be shown as online
+gameManager
+  .markEveryoneDisconnected()
+  .catch((error) => console.error('Could not reset connection statuses:', error))
+  .finally(() => {
+    httpServer.listen(PORT, () => {
+      console.log(`Server running on port ${PORT}`);
+    });
+  });

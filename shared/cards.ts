@@ -1,4 +1,58 @@
-import { type AnyCard, CardType, ActionType, PropertyColor, RentType } from './types';
+import {
+  type ActionCard,
+  type AnyCard,
+  type PropertySet,
+  CardType,
+  ActionType,
+  PropertyColor,
+  RentType,
+} from './types';
+
+export const HOUSE_RENT_BONUS = 3;
+export const HOTEL_RENT_BONUS = 4;
+// House rule switch. false (the standard rule): a hotel adds $4M on top of the
+// house's $3M, $7M in all. true: the hotel replaces the house bonus, $4M in all.
+export const HOTEL_REPLACES_HOUSE_BONUS = false;
+
+/**
+ * What the buildings on a set add to its rent. They only count while the set
+ * is complete, and a hotel only counts while there is a house under it.
+ */
+export function buildingRentBonus(
+  set: Pick<PropertySet, 'hasHouse' | 'hasHotel'>,
+  isComplete: boolean
+): number {
+  if (!isComplete || !set.hasHouse) return 0;
+  if (!set.hasHotel) return HOUSE_RENT_BONUS;
+  return HOTEL_REPLACES_HOUSE_BONUS ? HOTEL_RENT_BONUS : HOUSE_RENT_BONUS + HOTEL_RENT_BONUS;
+}
+
+/**
+ * The House and Hotel cards on a set. A set saved before the cards themselves
+ * were kept only has the flags, so a stand-in card is made for it.
+ */
+export function buildingCards(set: PropertySet): ActionCard[] {
+  const cards: ActionCard[] = [];
+  if (set.hasHouse) {
+    cards.push(set.houseCard ?? {
+      id: `house-${set.id}`,
+      type: CardType.ACTION,
+      actionType: ActionType.HOUSE,
+      value: 3,
+      description: 'Add to a complete property set to increase rent by 3M.',
+    });
+  }
+  if (set.hasHotel) {
+    cards.push(set.hotelCard ?? {
+      id: `hotel-${set.id}`,
+      type: CardType.ACTION,
+      actionType: ActionType.HOTEL,
+      value: 4,
+      description: 'Add to a complete property set with a house to increase rent by 4M.',
+    });
+  }
+  return cards;
+}
 
 export const PROPERTY_SET_SIZES: Record<PropertyColor, number> = {
   [PropertyColor.BROWN]: 2,

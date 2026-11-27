@@ -288,6 +288,7 @@ describe('Play Phase', () => {
         id: 'test-game-id',
         currentPlayerId: playerId,
         actionsLeft: 3,
+        cardsDrawnThisTurn: true,
       });
 
       mockPrisma.playerHand.findUnique.mockResolvedValue({
@@ -330,6 +331,7 @@ describe('Play Phase', () => {
         id: 'test-game-id',
         currentPlayerId: playerId,
         actionsLeft: 3,
+        cardsDrawnThisTurn: true,
       });
 
       mockPrisma.playerHand.findUnique.mockResolvedValue({
@@ -375,6 +377,7 @@ describe('Play Phase', () => {
         id: 'test-game-id',
         currentPlayerId: playerId,
         actionsLeft: 3,
+        cardsDrawnThisTurn: true,
       });
 
       mockPrisma.playerHand.findUnique.mockResolvedValue({
@@ -415,6 +418,7 @@ describe('Play Phase', () => {
         id: 'test-game-id',
         currentPlayerId: playerId,
         actionsLeft: 3,
+        cardsDrawnThisTurn: true,
       });
 
       mockPrisma.playerHand.findUnique.mockResolvedValue({
@@ -455,7 +459,8 @@ describe('Play Phase', () => {
       mockPrisma.game.findUnique.mockResolvedValue({
         id: 'test-game-id',
         currentPlayerId: playerId,
-        actionsLeft: 0, // No actions
+        actionsLeft: 0,
+        cardsDrawnThisTurn: true, // No actions
       });
 
       mockPrisma.playerHand.findUnique.mockResolvedValue({
@@ -477,6 +482,7 @@ describe('Play Phase', () => {
         id: 'test-game-id',
         currentPlayerId: playerId,
         actionsLeft: 3,
+        cardsDrawnThisTurn: true,
       });
 
       mockPrisma.playerHand.findUnique.mockResolvedValue({
@@ -515,6 +521,7 @@ describe('Play Phase', () => {
         id: 'test-game-id',
         currentPlayerId: playerId,
         actionsLeft: 3,
+        cardsDrawnThisTurn: true,
       });
 
       mockPrisma.playerHand.findUnique.mockResolvedValue({
@@ -563,6 +570,7 @@ describe('Action Cards', () => {
         id: 'test-game-id',
         currentPlayerId: playerId,
         actionsLeft: 3,
+        cardsDrawnThisTurn: true,
       });
 
       mockPrisma.playerHand.findUnique.mockResolvedValue({
@@ -604,6 +612,7 @@ describe('Action Cards', () => {
         id: 'test-game-id',
         currentPlayerId: playerId,
         actionsLeft: 3,
+        cardsDrawnThisTurn: true,
       });
 
       mockPrisma.playerHand.findUnique.mockResolvedValue({
@@ -652,6 +661,7 @@ describe('Action Cards', () => {
         id: 'test-game-id',
         currentPlayerId: playerId,
         actionsLeft: 3,
+        cardsDrawnThisTurn: true,
       });
 
       mockPrisma.playerHand.findUnique.mockResolvedValue({
@@ -697,6 +707,7 @@ describe('Action Cards', () => {
         id: 'test-game-id',
         currentPlayerId: playerId,
         actionsLeft: 3,
+        cardsDrawnThisTurn: true,
       });
 
       mockPrisma.playerHand.findUnique.mockResolvedValue({
@@ -741,6 +752,7 @@ describe('Action Cards', () => {
         id: 'test-game-id',
         currentPlayerId: playerId,
         actionsLeft: 3,
+        cardsDrawnThisTurn: true,
       });
 
       mockPrisma.playerHand.findUnique.mockResolvedValue({
@@ -779,7 +791,8 @@ describe('Action Cards', () => {
       mockPrisma.game.findUnique.mockResolvedValue({
         id: 'test-game-id',
         currentPlayerId: playerId,
-        actionsLeft: 1, // Only 1 action left
+        actionsLeft: 1,
+        cardsDrawnThisTurn: true, // Only 1 action left
       });
 
       mockPrisma.playerHand.findUnique.mockResolvedValue({
@@ -811,6 +824,7 @@ describe('Action Cards', () => {
         id: 'test-game-id',
         currentPlayerId: playerId,
         actionsLeft: 3,
+        cardsDrawnThisTurn: true,
       });
 
       mockPrisma.playerHand.findUnique.mockResolvedValue({
@@ -845,6 +859,7 @@ describe('Action Cards', () => {
         id: 'test-game-id',
         currentPlayerId: playerId,
         actionsLeft: 3,
+        cardsDrawnThisTurn: true,
       });
 
       mockPrisma.playerHand.findUnique.mockResolvedValue({
@@ -883,6 +898,7 @@ describe('Action Cards', () => {
         id: 'test-game-id',
         currentPlayerId: playerId,
         actionsLeft: 3,
+        cardsDrawnThisTurn: true,
       });
 
       mockPrisma.playerHand.findUnique.mockResolvedValue({
@@ -930,6 +946,7 @@ describe('Rent Cards', () => {
       id: 'test-game-id',
       currentPlayerId: playerId,
       actionsLeft: 3,
+        cardsDrawnThisTurn: true,
     });
 
     mockPrisma.playerHand.findUnique.mockResolvedValue({
@@ -955,6 +972,7 @@ describe('Rent Cards', () => {
       id: 'test-game-id',
       currentPlayerId: playerId,
       actionsLeft: 3,
+        cardsDrawnThisTurn: true,
     });
 
     mockPrisma.playerHand.findUnique.mockResolvedValue({
@@ -980,6 +998,7 @@ describe('Rent Cards', () => {
       id: 'test-game-id',
       currentPlayerId: playerId,
       actionsLeft: 3,
+        cardsDrawnThisTurn: true,
     });
 
     mockPrisma.playerHand.findUnique.mockResolvedValue({
@@ -1012,6 +1031,7 @@ describe('Rent Cards', () => {
       id: 'test-game-id',
       currentPlayerId: playerId,
       actionsLeft: 3,
+        cardsDrawnThisTurn: true,
       doubleRentActive: false,
     });
 
@@ -1059,6 +1079,7 @@ describe('Rent Cards', () => {
       id: 'test-game-id',
       currentPlayerId: playerId,
       actionsLeft: 3,
+        cardsDrawnThisTurn: true,
       doubleRentActive: false,
     });
 
@@ -1327,21 +1348,23 @@ describe('Win Condition', () => {
 // ============================================================================
 
 describe('Just Say No', () => {
+  const pendingPayment = (targetPlayerId: string): PendingAction => ({
+    actionId: 'action-1',
+    type: 'payment',
+    cardName: 'Debt Collector',
+    fromPlayerId: 'player-2',
+    targetPlayerId,
+    awaitingPlayerId: targetPlayerId,
+    justSayNoCount: 0,
+    amount: 5,
+  });
+
   it('should cancel action when played', async () => {
     const engine = createGameEngine();
     const playerId = 'player-1';
     const jsnCard = createActionCard(ActionType.JUST_SAY_NO, 4, 'jsn-1');
 
-    const pendingAction: PendingAction = {
-      id: 'action-1',
-      type: 'payment',
-      fromPlayerId: 'player-2',
-      targetPlayerId: playerId,
-      originalPlayerId: 'player-2',
-      payload: { amount: 5 },
-      justSayNoCount: 0,
-      canBeCountered: true,
-    };
+    engine.storePendingAction('action-1', pendingPayment(playerId));
 
     mockPrisma.playerHand.findUnique.mockImplementation(({ where }) => {
       if (where.playerId === playerId) {
@@ -1358,45 +1381,26 @@ describe('Just Say No', () => {
     mockPrisma.gameState.update.mockResolvedValue({});
     mockPrisma.gameAction.create.mockResolvedValue({});
 
-    const result = await engine.playJustSayNo(playerId, pendingAction);
+    const result = await engine.respondToAction(playerId, 'action-1', 'just-say-no');
 
-    expect(result.cancelled).toBe(true);
-    expect(result.updatedAction.justSayNoCount).toBe(1);
+    expect(result.status).toBe('cancelled');
+    expect(result.action.justSayNoCount).toBe(1);
+    expect(engine.getPendingAction('action-1')).toBeUndefined();
   });
 
   it('should throw error if not target of action', async () => {
     const engine = createGameEngine();
-
-    const pendingAction: PendingAction = {
-      id: 'action-1',
-      type: 'payment',
-      fromPlayerId: 'player-2',
-      targetPlayerId: 'player-3', // Different player
-      originalPlayerId: 'player-2',
-      payload: { amount: 5 },
-      justSayNoCount: 0,
-      canBeCountered: true,
-    };
+    engine.storePendingAction('action-1', pendingPayment('player-3'));
 
     await expect(
-      engine.playJustSayNo('player-1', pendingAction)
+      engine.respondToAction('player-1', 'action-1', 'just-say-no')
     ).rejects.toThrow('You are not the target of this action');
   });
 
   it('should throw error if no JSN in hand', async () => {
     const engine = createGameEngine();
     const playerId = 'player-1';
-
-    const pendingAction: PendingAction = {
-      id: 'action-1',
-      type: 'payment',
-      fromPlayerId: 'player-2',
-      targetPlayerId: playerId,
-      originalPlayerId: 'player-2',
-      payload: { amount: 5 },
-      justSayNoCount: 0,
-      canBeCountered: true,
-    };
+    engine.storePendingAction('action-1', pendingPayment(playerId));
 
     mockPrisma.playerHand.findUnique.mockResolvedValue({
       playerId,
@@ -1404,7 +1408,7 @@ describe('Just Say No', () => {
     });
 
     await expect(
-      engine.playJustSayNo(playerId, pendingAction)
+      engine.respondToAction(playerId, 'action-1', 'just-say-no')
     ).rejects.toThrow('No Just Say No card in hand');
   });
 });
@@ -1604,6 +1608,7 @@ describe('Sly Deal', () => {
       id: 'test-game-id',
       currentPlayerId: playerId,
       actionsLeft: 3,
+        cardsDrawnThisTurn: true,
     });
 
     mockPrisma.playerHand.findUnique.mockResolvedValue({
@@ -1659,6 +1664,7 @@ describe('Deal Breaker', () => {
       id: 'test-game-id',
       currentPlayerId: playerId,
       actionsLeft: 3,
+        cardsDrawnThisTurn: true,
     });
 
     mockPrisma.playerHand.findUnique.mockResolvedValue({
