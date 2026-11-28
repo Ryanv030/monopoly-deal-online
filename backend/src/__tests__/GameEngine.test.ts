@@ -1739,3 +1739,66 @@ describe('Edge Cases', () => {
     });
   });
 });
+
+describe('Waiting on an answer', () => {
+  const myPendingSteal = (): PendingAction => ({
+    actionId: 'action-9',
+    type: 'sly-deal',
+    cardName: 'Sly Deal',
+    fromPlayerId: 'player-1',
+    targetPlayerId: 'player-2',
+    awaitingPlayerId: 'player-2',
+    justSayNoCount: 0,
+    targetCardId: 'target-prop',
+  });
+
+  beforeEach(() => {
+    mockPrisma.game.findUnique.mockResolvedValue({
+      id: 'test-game-id',
+      currentPlayerId: 'player-1',
+      actionsLeft: 2,
+      cardsDrawnThisTurn: true,
+      players: [{ id: 'player-1' }, { id: 'player-2' }],
+    });
+    mockPrisma.player.findMany.mockResolvedValue([
+      { id: 'player-1', name: 'Sam' },
+      { id: 'player-2', name: 'Alex' },
+    ]);
+    mockPrisma.playerHand.findUnique.mockResolvedValue({
+      playerId: 'player-1',
+      cards: [createMoneyCard(1, 'money-1')],
+    });
+  });
+
+  it('blocks the next play until the target answers', async () => {
+    const engine = createGameEngine();
+    engine.storePendingAction('action-9', myPendingSteal());
+
+    await expect(engine.playCard('player-1', { cardId: 'money-1' }))
+      .rejects.toThrow('Wait for Alex to answer your Sly Deal first');
+    expect(mockPrisma.playerHand.update).not.toHaveBeenCalled();
+  });
+
+  it('blocks ending the turn until the target answers', async () => {
+    const engine = createGameEngine();
+    engine.storePendingAction('action-9', myPendingSteal());
+
+    await expect(engine.endTurn('player-1')).rejects.toThrow('Wait for Alex to answer your Sly Deal first');
+    expect(mockPrisma.game.update).not.toHaveBeenCalled();
+  });
+
+  it('does not block on an action someone else played', async () => {
+    const engine = createGameEngine();
+    engine.storePendingAction('action-9', { ...myPendingSteal(), fromPlayerId: 'player-3' });
+    mockPrisma.playerBank.findUnique.mockResolvedValue({ playerId: 'player-1', cards: [] });
+    mockPrisma.playerBank.update.mockResolvedValue({});
+    mockPrisma.playerHand.update.mockResolvedValue({});
+    mockPrisma.game.update.mockResolvedValue({});
+    mockPrisma.gameAction.create.mockResolvedValue({});
+    mockPrisma.gameState.findUnique.mockResolvedValue({ gameId: 'test-game-id', discardPile: [] });
+    mockPrisma.gameState.update.mockResolvedValue({});
+
+    await engine.playCard('player-1', { cardId: 'money-1' });
+    expect(mockPrisma.playerBank.update).toHaveBeenCalled();
+  });
+});

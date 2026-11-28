@@ -166,6 +166,19 @@ export class GameEngine {
     this.savedState = current;
   }
 
+  /**
+   * An action finishes before the next one starts: while something this
+   * player played is still waiting on an answer (a payment, a steal, a Just
+   * Say No), they cannot play again or end their turn.
+   */
+  private async assertNothingWaitingOn(playerId: string) {
+    const waiting = this.getPendingActions().find(a => a.fromPlayerId === playerId);
+    if (!waiting) return;
+    throw new Error(
+      `Wait for ${await this.nameOf(waiting.awaitingPlayerId)} to answer your ${waiting.cardName} first`
+    );
+  }
+
   private async nameOf(playerId: string): Promise<string> {
     if (!this.playerNames) {
       try {
@@ -518,6 +531,7 @@ export class GameEngine {
     if (game.actionsLeft <= 0) {
       throw new Error('No actions left');
     }
+    await this.assertNothingWaitingOn(playerId);
 
     const hand = await this.getHand(playerId);
     const card = hand.find(c => c.id === data.cardId);
@@ -1619,6 +1633,8 @@ export class GameEngine {
       throw new Error('Not your turn');
     }
     this.assertNotOver(game);
+
+    await this.assertNothingWaitingOn(playerId);
 
     // Check hand limit (max 7 cards)
     const hand = await this.getHand(playerId);
