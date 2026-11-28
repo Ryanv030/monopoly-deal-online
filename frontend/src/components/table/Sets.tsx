@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import type { CSSProperties, ReactNode } from 'react';
 import Card from '../Card';
 import CardBack from '../cards/CardBack';
 import type { AnyCard, Player, PropertySet } from '../../../../shared/types';
@@ -18,6 +18,7 @@ export function SetStack({
   open,
   tag,
   className,
+  style,
   onClick,
 }: {
   set: PropertySet;
@@ -27,6 +28,7 @@ export function SetStack({
   open?: boolean;
   tag?: string | null;
   className: string;
+  style?: CSSProperties;
   onClick?: () => void;
 }) {
   const cards = setCards(set);
@@ -36,7 +38,7 @@ export function SetStack({
   return (
     <div
       className={`${className} ${look !== 'normal' ? `is-${look}` : ''} ${open ? 'is-open' : ''}`}
-      style={{ width: w, height: h + step * (cards.length - 1) }}
+      style={{ width: w, height: h + step * (cards.length - 1), ...style }}
       role={clickable ? 'button' : undefined}
       tabIndex={clickable ? 0 : undefined}
       aria-label={label}
@@ -49,7 +51,10 @@ export function SetStack({
           <Card card={c} size={size} activeColor={c.type === CardType.PROPERTY_WILDCARD ? set.color : undefined} />
         </div>
       ))}
-      {tag && <span className={`rt-set-tag ${set.isComplete ? 'is-full' : ''}`}>{tag}</span>}
+      {/* The set's rent, not the top card's value, is what the set is worth */}
+      <span className={`rt-set-tag ${set.isComplete ? 'is-full' : ''}`} title={`Rent $${set.rentValue}M`}>
+        {tag ? `${tag} · ` : ''}{tag ? '' : 'Rent '}${set.rentValue}M
+      </span>
     </div>
   );
 }
@@ -119,7 +124,10 @@ export function Seat({
   tagOf,
   onToggleSet,
   panel,
+  width,
 }: {
+  /** The room this seat has across the table. Sets overlap to stay inside it. */
+  width: number;
   player: Player;
   isTurn: boolean;
   deciding: boolean;
@@ -133,6 +141,12 @@ export function Seat({
   const full = sets.filter(s => s.isComplete).length;
   const away = !player.connected;
   const bank = player.bankCards ?? [];
+  const bankStep = bank.length > 1 ? Math.min(14, 70 / (bank.length - 1)) : 0;
+  const bankW = bank.length ? 64 + bankStep * (bank.length - 1) + 12 : 0;
+  const room = Math.max(64, width - bankW);
+  const natural = sets.length * 64 + Math.max(0, sets.length - 1) * 6;
+  // Too many sets for one row: they overlap like a fan, and a hovered one comes to the front
+  const stride = natural <= room || sets.length < 2 ? 70 : Math.max(16, (room - 64) / (sets.length - 1));
   return (
     <div className="rt-seat">
       <HandBacks count={player.handCount} />
@@ -147,15 +161,16 @@ export function Seat({
         {deciding ? <span className="ui-badge">Deciding</span> : isTurn ? <span className="ui-badge">Turn</span> : null}
       </div>
       <div className="rt-seat-table">
-      <div className="rt-minisets">
+      <div className={`rt-minisets ${stride < 70 ? 'is-tight' : ''}`}>
         {sets.length === 0 && <span className="rt-noprops">No properties yet</span>}
-        {sets.map(set => (
+        {sets.map((set, i) => (
           <SetStack
             key={set.id}
             set={set}
             size="tiny"
-            step={17}
+            step={14}
             className="rt-miniset"
+            style={{ marginLeft: i === 0 ? 0 : stride - 64, zIndex: openSetId === set.id ? 30 : i + 1 }}
             look={lookOf(set)}
             tag={tagOf(set)}
             open={openSetId === set.id}
@@ -205,7 +220,7 @@ function HandBacks({ count }: { count: number }) {
 
 /** An opponent's bank, face up as it is on a real table. */
 function MiniBank({ cards, total }: { cards: AnyCard[]; total: number }) {
-  const step = cards.length > 1 ? Math.min(14, 70 / (cards.length - 1)) : 0;
+  const step = cards.length > 1 ? Math.min(14, 70 / (cards.length - 1)) : 0; // keep in step with bankW in Seat
   return (
     <div className="rt-minibank" title={`Bank: ${cards.map(c => `$${c.value}M`).join(', ')}`}>
       <span className="rt-minibank-head">Bank <b>${total}M</b></span>

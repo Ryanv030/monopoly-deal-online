@@ -49,6 +49,7 @@
 /* ---------- header ---------- */
 .rt-brand {
   position: absolute;
+  z-index: 15;
   left: 32px;
   top: 24px;
   display: flex;
@@ -56,6 +57,8 @@
   gap: 12px;
 }
 .rt-brand b { font-size: 20px; font-weight: 700; color: var(--emerald-dark-11); letter-spacing: -0.01em; }
+.rt-sound { cursor: pointer; border: 0; }
+.rt-sound[aria-pressed="false"] { opacity: 0.6; }
 .rt-room {
   font-size: 12px;
   font-weight: 600;
@@ -253,7 +256,9 @@
 .rt-chip-sub { font-size: 12px; line-height: 15px; color: var(--felt-light-11); white-space: nowrap; }
 .rt-chip .ui-badge { position: absolute; top: -10px; right: 10px; box-shadow: 0 2px 6px rgba(0, 0, 0, 0.25); }
 
-.rt-minisets { display: flex; gap: 6px; justify-content: center; flex-wrap: wrap; max-width: 330px; }
+.rt-minisets { display: flex; justify-content: center; flex-wrap: nowrap; }
+/* Overlapped sets: only the front one and a hovered one show their rent */
+.rt-minisets.is-tight .rt-miniset:not(:last-child):not(:hover):not(.is-open) .rt-set-tag { display: none; }
 .rt-miniset {
   position: relative;
   width: 64px;
@@ -262,7 +267,7 @@
   transition: transform 0.15s ease-out, opacity 0.15s, filter 0.15s;
 }
 .rt-miniset > .rt-stack-card { position: absolute; left: 0; }
-.rt-miniset:hover { transform: translateY(-3px); }
+.rt-miniset:hover { transform: translateY(-3px); z-index: 40 !important; }
 .rt-miniset:focus-visible { outline: 2px solid var(--brass-dark-11); outline-offset: 3px; }
 .rt-miniset.is-open { outline: 2px solid var(--white); outline-offset: 3px; }
 .rt-miniset.is-target { outline: 2px solid var(--brass-dark-11); outline-offset: 3px; }
@@ -276,7 +281,7 @@
   animation: rt-pulse 1.4s ease-in-out infinite;
   pointer-events: none;
 }
-.rt-miniset.is-dimmed { opacity: 0.38; filter: saturate(0.4); cursor: default; }
+.rt-miniset.is-dimmed { opacity: 0.38; filter: saturate(0.4); cursor: default; pointer-events: none; }
 .rt-miniset.is-dimmed:hover { transform: none; }
 .rt-miniset.is-at-stake { outline: 2px dashed var(--brass-dark-11); outline-offset: 3px; }
 .rt-set-tag {
@@ -333,7 +338,7 @@
   position: absolute;
   left: 370px;
   width: 700px;
-  top: 262px;
+  top: 274px;
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -416,6 +421,7 @@
   gap: 34px;
   z-index: 6;
 }
+.rt-mine:has(.rt-openset) { z-index: 30; }
 .rt-mysets { display: flex; gap: 12px; align-items: flex-start; min-height: 134px; min-width: 120px; padding: 4px; }
 .rt-myset { position: relative; cursor: pointer; transition: transform 0.15s ease-out; }
 .rt-myset > .rt-stack-card { position: absolute; left: 0; }

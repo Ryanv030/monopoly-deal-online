@@ -24,6 +24,7 @@ import { GameLog, ThisTurn } from '../components/table/Panes';
 import type { PlayStatus } from '../components/table/Panes';
 import { playModeFor } from '../utils/playChoice';
 import { applyHandOrder, loadHandOrder, moveInHand, saveHandOrder } from '../utils/handOrder';
+import { playTurnChime, setSoundOn, soundOn, unlockSoundOnFirstInput } from '../utils/sound';
 import { ACTION_NAMES, cardForAction, findOnTable, playLabel } from '../utils/playLabel';
 import { canDropOnAction, canDropOnDiscard } from '../dnd/dropValidation';
 import { colorDisplayNames, setVar } from '../utils/colors';
@@ -138,6 +139,7 @@ export default function GamePage() {
   const [startDoubled, setStartDoubled] = useState(false);
   const [doubleHelp, setDoubleHelp] = useState<DoubleRentHelp | null>(null);
   const [handOrder, setHandOrder] = useState<string[]>(() => loadHandOrder(roomCode));
+  const [sound, setSound] = useState(soundOn);
   const [pick, setPick] = useState<Pick | null>(null);
   const [confirming, setConfirming] = useState<Confirming | null>(null);
   const [openSet, setOpenSet] = useState<{ ownerId: string; setId: string } | null>(null);
@@ -213,6 +215,18 @@ export default function GamePage() {
     const t = setTimeout(() => setNewSetIds(ids => ids.filter(id => !landed.includes(id))), 6000);
     return () => clearTimeout(t);
   }, [pending, mySets, me]);
+
+  // A chime and the tab title when the turn comes round to me. Not on a
+  // refresh, only when it changes while the page is open.
+  useEffect(() => unlockSoundOnFirstInput(), []);
+  const wasMyTurn = useRef<boolean | null>(null);
+  const myTurnNow = !!gameState && gameState.currentPlayerId === me && !gameState.winnerId;
+  useEffect(() => {
+    if (wasMyTurn.current === false && myTurnNow) playTurnChime();
+    if (gameState) wasMyTurn.current = myTurnNow;
+    document.title = myTurnNow ? 'Your turn · Deal' : 'Monopoly Deal Online';
+  }, [myTurnNow, gameState]);
+  useEffect(() => () => { document.title = 'Monopoly Deal Online'; }, []);
 
   // A pick can't outlive the turn or the card
   useEffect(() => {
@@ -720,6 +734,18 @@ export default function GamePage() {
           <header className="rt-brand">
             <b>Deal</b>
             {roomCode && <span className="rt-room">Room {roomCode}</span>}
+            <button
+              type="button"
+              className="rt-room rt-sound"
+              aria-pressed={sound}
+              title={sound ? 'A chime plays when it is your turn' : 'No chime on your turn'}
+              onClick={() => {
+                setSoundOn(!sound);
+                setSound(!sound);
+              }}
+            >
+              {sound ? 'Sound on' : 'Sound off'}
+            </button>
           </header>
 
           {lastError && <div className="rt-toast" role="alert">{lastError}</div>}
@@ -746,6 +772,7 @@ export default function GamePage() {
             {opponents.map(o => (
               <Seat
                 key={o.id}
+                width={Math.floor(1160 / Math.max(1, opponents.length)) - 24}
                 player={o}
                 isTurn={o.id === gameState.currentPlayerId}
                 deciding={deciding.has(o.id)}
