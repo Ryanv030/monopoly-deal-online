@@ -19,9 +19,13 @@ interface WildcardCardProps {
 // Same white face as a property, but the band splits into its colours.
 export default function WildcardCard({ card, onClick, selected, size = 'full', activeColor }: WildcardCardProps) {
   const isAny = card.colors.length > 2 || card.colors.includes(PropertyColor.WILD);
-  // On the table, the colour in use comes first and the other one is dimmed.
+  // On the table, the colour in use comes first and gets the wider half with a tick.
+  // Both halves keep their true colour: a faded half read as a different set.
   const colors = !isAny && activeColor && card.colors[1] === activeColor ? [card.colors[1], card.colors[0]] : card.colors.slice(0, 2);
   const dimmed = (c: PropertyColor) => !!activeColor && c !== activeColor;
+  const inUse = (c: PropertyColor) => !!activeColor && c === activeColor;
+  const grow = (c: PropertyColor) => (inUse(c) ? 1.6 : 1);
+  const tick = (c: PropertyColor) => (inUse(c) ? '✓ ' : '');
   const label = isAny
     ? `Wild property, any colour${activeColor ? `, used as ${colorDisplayNames[activeColor]}` : ''}`
     : `Wild property, ${colors.map(c => colorDisplayNames[c]).join(' or ')}`;
@@ -32,8 +36,8 @@ export default function WildcardCard({ card, onClick, selected, size = 'full', a
       <CardBase {...common} compact>
         <div className="h-[24px] flex shrink-0">
           {(isAny ? SET_COLORS : colors).map(c => (
-            <div key={c} className="flex-1 flex items-center justify-center" style={{ background: setVar(c), color: setInkVar(c), opacity: !isAny && dimmed(c) ? 0.4 : 1 }}>
-              {!isAny && <span className="text-[7px] font-semibold">{colorShortNames[c]}</span>}
+            <div key={c} className="min-w-0 flex items-center justify-center" style={{ flex: isAny ? 1 : grow(c), background: setVar(c), color: setInkVar(c) }}>
+              {!isAny && <span className="text-[7px] font-semibold truncate">{tick(c)}{colorShortNames[c]}</span>}
             </div>
           ))}
         </div>
@@ -76,8 +80,8 @@ export default function WildcardCard({ card, onClick, selected, size = 'full', a
     <CardBase {...common}>
       <div className="h-[56px] flex shrink-0">
         {colors.map(c => (
-          <div key={c} className="flex-1 min-w-0 flex">
-            <Band color={c} label={colorShortNames[c]} dim={dimmed(c)} />
+          <div key={c} className="min-w-0 flex" style={{ flex: grow(c) }}>
+            <Band color={c} label={`${tick(c)}${colorShortNames[c]}`} />
           </div>
         ))}
       </div>
@@ -86,10 +90,10 @@ export default function WildcardCard({ card, onClick, selected, size = 'full', a
         <p className="card-body">Counts as either colour. Flip it on your turn.</p>
         <div className="flex flex-col gap-[4px]">
           {colors.map(c => (
-            <div key={c} className="flex items-center gap-[5px]" style={{ opacity: dimmed(c) ? 0.45 : 1 }}>
+            <div key={c} className="flex items-center gap-[5px]">
               <span className="w-[7px] h-[7px] rounded-full shrink-0" style={{ background: setVar(c) }} />
               <span className="flex-1" />
-              <span className="card-value card-muted">{rentLadder(PROPERTY_RENT_VALUES[c])}</span>
+              <span className="card-value card-muted" style={{ opacity: dimmed(c) ? 0.5 : 1 }}>{rentLadder(PROPERTY_RENT_VALUES[c])}</span>
             </div>
           ))}
         </div>
