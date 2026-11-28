@@ -3,7 +3,7 @@ import Card from './Card';
 import type { AnyCard, PendingAction, Player, PropertySet } from '../../../shared/types';
 import { CardType } from '../../../shared/types';
 import { buildingCards } from '../../../shared/cards';
-import { colorDisplayNames, colorToBg } from '../utils/colors';
+import { colorDisplayNames, setVar } from '../utils/colors';
 
 interface PaymentModalProps {
   payment: PendingAction;
@@ -94,8 +94,8 @@ export default function PaymentModal({
   );
   const section = (title: string, children: React.ReactNode, note?: string) => (
     <div className="mb-4">
-      <p className="modal-label">{title}</p>
-      {note && <p className="text-retro-parchment/75 text-xs font-body -mt-1 mb-2">{note}</p>}
+      <p className="ui-label">{title}</p>
+      {note && <p className="!text-xs -mt-1 mb-2">{note}</p>}
       {children}
     </div>
   );
@@ -108,55 +108,45 @@ export default function PaymentModal({
     .filter(g => g.cards.length > 0);
 
   return (
-    <div className="modal-backdrop">
+    <div className="ui-backdrop">
       <div
         role="dialog"
         aria-modal="true"
         aria-labelledby="payment-title"
-        className="game-panel modal-panel max-w-2xl"
+        className="ui-dialog ui-pane max-w-2xl"
         onClick={e => e.stopPropagation()}
       >
-        <div className="modal-header">
-          <p className="modal-eyebrow">
-            {payment.cardName}
-            {payment.rentColor && ` (${colorDisplayNames[payment.rentColor]})`}
-          </p>
-          <h3 id="payment-title" className="text-retro-cream font-display text-2xl font-bold">
-            You owe ${amount}M to {creditorName}
-          </h3>
-          {!hasNoAssets && !mustPayEverything && (
-            <div className="mt-3">
-              <div className="flex items-baseline justify-between gap-3 mb-1">
-                <span className="text-retro-parchment/85 text-sm font-body">Selected:</span>
-                <span className={`font-display font-bold text-lg tabular-nums ${
-                  canPay ? 'text-retro-money' : 'text-retro-gold-text'
-                }`}>
-                  ${selectedTotal}M / ${amount}M
-                </span>
-              </div>
-              <div className="h-2 rounded-full bg-retro-walnut/80 overflow-hidden" aria-hidden="true">
-                <div
-                  className={`h-full rounded-full transition-all ${canPay ? 'bg-retro-money' : 'bg-retro-gold-bright'}`}
-                  style={{ width: `${progress * 100}%` }}
-                />
-              </div>
-              {selectedTotal > amount && (
-                <p className="text-retro-gold-text text-xs font-body mt-1.5">
-                  No change given - overpayment goes to {creditorName}.
-                </p>
-              )}
+        <p className="ui-eyebrow">
+          {payment.cardName}
+          {payment.rentColor && ` (${colorDisplayNames[payment.rentColor]})`}
+        </p>
+        <h3 id="payment-title">You owe ${amount}M to {creditorName}</h3>
+        {!hasNoAssets && !mustPayEverything && (
+          <div className="mt-2 mb-1">
+            <div className="flex items-baseline justify-between gap-3 mb-1">
+              <span className="text-sm text-[var(--felt-light-11)]">Selected</span>
+              <span className={`font-bold text-lg tabular-nums ${canPay ? 'text-[var(--leaf-light-11)]' : 'text-[var(--brass-light-11)]'}`}>
+                ${selectedTotal}M / ${amount}M
+              </span>
             </div>
-          )}
-        </div>
+            <div className="h-2 rounded-full bg-[var(--felt-light-3)] overflow-hidden" aria-hidden="true">
+              <div
+                className="h-full rounded-full transition-all"
+                style={{ width: `${progress * 100}%`, background: canPay ? 'var(--leaf-light-9)' : 'var(--brass-light-9)' }}
+              />
+            </div>
+            {selectedTotal > amount && (
+              <p className="!text-xs mt-1.5">No change given. The extra goes to {creditorName}.</p>
+            )}
+          </div>
+        )}
 
-        <div className="modal-body">
+        <div className="mt-3">
           {hasNoAssets ? (
-            <p className="text-retro-parchment/90 text-[15px] font-body">
-              You have nothing on the table to pay with, so you owe nothing.
-            </p>
+            <p>You have nothing on the table to pay with, so you owe nothing.</p>
           ) : mustPayEverything ? (
             <div>
-              <p className="text-retro-parchment/90 text-[15px] font-body mb-3">
+              <p className="mb-3">
                 Everything you have on the table is worth ${payableTotal}M, so all of it goes to {creditorName}.
               </p>
               <div className="flex flex-wrap gap-2">
@@ -167,28 +157,22 @@ export default function PaymentModal({
             </div>
           ) : (
             <>
-              <p className="text-retro-parchment/80 text-sm font-body mb-3">
-                Pick cards from your table worth at least ${amount}M.
-              </p>
+              <p className="mb-1">Pick cards from your table worth at least ${amount}M.</p>
 
-              {/* Bank cards */}
-              {myBank.length > 0 && section('Bank:', (
+              {myBank.length > 0 && section('Bank', (
                 <div className="flex flex-wrap gap-2 pt-2">
                   {myBank.map(pickable)}
                 </div>
               ))}
 
-              {/* Property cards */}
-              {payableCards.some(({ source }) => source === 'property') && section('Properties:', (
+              {payableCards.some(({ source }) => source === 'property') && section('Properties', (
                 <div className="flex flex-wrap gap-x-4 gap-y-3">
                   {propertyGroups.map(({ set, cards }) => (
                     <div key={set.id}>
-                      <div className="flex items-center gap-1.5 mb-1 text-xs">
-                        <span className={`w-3 h-3 rounded ring-1 ring-retro-cream/40 ${colorToBg[set.color]}`} />
-                        <span className="text-retro-cream font-display font-semibold">{colorDisplayNames[set.color]}</span>
-                        {set.isComplete && (
-                          <span className="text-retro-warm-black bg-retro-gold-bright px-1 rounded text-[10px] font-bold">COMPLETE</span>
-                        )}
+                      <div className="flex items-center gap-1.5 mb-1 text-xs font-semibold">
+                        <span className="ui-swatch !w-3 !h-3" style={{ background: setVar(set.color) }} />
+                        {colorDisplayNames[set.color]}
+                        {set.isComplete && <span className="ui-badge !px-1.5 !py-0.5">Full</span>}
                       </div>
                       <div className="flex gap-1.5 pt-2">
                         {cards.map(pickable)}
@@ -196,10 +180,9 @@ export default function PaymentModal({
                     </div>
                   ))}
                 </div>
-              ), 'Giving away a card from a complete set breaks the set.')}
+              ), 'Giving away a card from a full set breaks the set.')}
 
-              {/* Houses and hotels */}
-              {payableCards.some(({ source }) => source === 'building') && section('Houses and hotels:', (
+              {payableCards.some(({ source }) => source === 'building') && section('Houses and hotels', (
                 <div className="flex flex-wrap gap-2 pt-2">
                   {payableCards
                     .filter(({ source }) => source === 'building')
@@ -210,31 +193,20 @@ export default function PaymentModal({
           )}
         </div>
 
-        {/* Action buttons */}
-        <div className="modal-footer">
+        <div className="ui-dialog-foot">
           {canJustSayNo && !hasNoAssets && (
-            <button onClick={onJustSayNo} className="btn-retro btn-retro-primary px-4 py-2 mr-auto">
+            <button type="button" onClick={onJustSayNo} className="ui-btn ui-btn-danger mr-auto">
               Just Say No
             </button>
           )}
-          <span className="ml-auto" />
           {hasNoAssets ? (
-            <button onClick={() => onPay([])} className="btn-retro btn-retro-gold px-5 py-2">
-              OK
-            </button>
+            <button type="button" onClick={() => onPay([])} className="ui-btn ui-btn-primary">OK</button>
           ) : mustPayEverything ? (
-            <button
-              onClick={() => onPay(payableCards.map(({ card }) => card.id))}
-              className="btn-retro btn-retro-gold px-5 py-2"
-            >
+            <button type="button" onClick={() => onPay(payableCards.map(({ card }) => card.id))} className="ui-btn ui-btn-primary">
               Pay ${payableTotal}M
             </button>
           ) : (
-            <button
-              onClick={() => onPay(selectedCardIds)}
-              disabled={!canPay}
-              className="btn-retro btn-retro-gold px-5 py-2"
-            >
+            <button type="button" onClick={() => onPay(selectedCardIds)} disabled={!canPay} className="ui-btn ui-btn-primary">
               Pay ${selectedTotal}M
             </button>
           )}

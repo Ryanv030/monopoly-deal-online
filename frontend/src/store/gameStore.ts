@@ -16,6 +16,41 @@ import type {
 
 const MAX_LOG_LINES = 30;
 
+/** One card I played this turn, with the words the This turn panel shows for it. */
+export interface TurnPlay {
+  cardId: string;
+  card: AnyCard;
+  title: string;
+  sub: string;
+}
+
+interface TurnPlays {
+  turn: number;
+  plays: TurnPlay[];
+}
+
+const playsKey = (roomCode: string) => `monopoly-deal-plays-${roomCode}`;
+
+function loadTurnPlays(roomCode: string | null): TurnPlays {
+  if (!roomCode) return { turn: -1, plays: [] };
+  try {
+    const raw = sessionStorage.getItem(playsKey(roomCode));
+    if (raw) return JSON.parse(raw) as TurnPlays;
+  } catch {
+    // Storage can be blocked; the panel just starts empty
+  }
+  return { turn: -1, plays: [] };
+}
+
+function saveTurnPlays(roomCode: string | null, value: TurnPlays) {
+  if (!roomCode) return;
+  try {
+    sessionStorage.setItem(playsKey(roomCode), JSON.stringify(value));
+  } catch {
+    // Not worth failing a play over
+  }
+}
+
 interface GameStore {
   // Connection
   socket: Socket | null;
@@ -40,6 +75,10 @@ interface GameStore {
   discarding: boolean;
   // Most recent game events, oldest first
   log: string[];
+  // The cards I played on my current turn, for the This turn panel
+  turnPlays: TurnPlays;
+  // Words for the play I just sent, waiting for the server to confirm it
+  sentPlayLabel: { cardId: string; title: string; sub: string } | null;
 
   // Actions
   connect: () => void;
@@ -49,7 +88,7 @@ interface GameStore {
   attemptReconnect: (roomCode: string, playerId: string, playerName: string) => Promise<void>;
   startGame: () => void;
   drawCards: () => void;
-  playCard: (data: PlayCardData) => void;
+  playCard: (data: PlayCardData, label?: { title: string; sub: string }) => void;
   endTurn: () => void;
   discardCard: (cardId: string) => void;
   rearrangeProperties: (data: RearrangePropertiesData) => void;
@@ -82,6 +121,8 @@ export const useGameStore = create<GameStore>((set, get) => ({
   lastError: null,
   discarding: false,
   log: [],
+  turnPlays: { turn: -1, plays: [] },
+  sentPlayLabel: null,
 
   connect: () => {
     const socket = io(BACKEND_URL, {
@@ -159,6 +200,8 @@ export const useGameStore = create<GameStore>((set, get) => ({
         isDrawing: false,
         selectedCard: stillInHand ? selectedCard : null,
         discarding: discarding && isMyTurn && state.myHand.length > 7,
+        // After a refresh, pick up the plays saved for this turn
+        turnPlays: get().turnPlays.turn === -1 ? loadTurnPlays(get().roomCode) : get().turnPlays,
       });
 
       // The player asked to end their turn and has now discarded down to 7
@@ -172,8 +215,17 @@ export const useGameStore = create<GameStore>((set, get) => ({
       set({ canDrawCards: false, isDrawing: false });
     });
     
-    socket.on('card-played', ({ playerId, card }) => {
-      console.log('Card played by', playerId, card);
+    socket.on('card-played', ({ playerId, card }: { playerId: string; card: AnyCard }) => {
+      const { playerId: me, gameState, roomCode, sentPlayLabel } = get();
+      if (playerId !== me || !gameState) return;
+      const turn = gameState.turnNumber;
+      const current = get().turnPlays.turn === turn ? get().turnPlays : loadTurnPlays(roomCode);
+      const plays = current.turn === turn ? current.plays : [];
+      if (plays.some(p => p.cardId === card.id)) return;
+      const label = sentPlayLabel?.cardId === card.id ? sentPlayLabel : { title: 'A card', sub: '' };
+      const next = { turn, plays: [...plays, { cardId: card.id, card, title: label.title, sub: label.sub }] };
+      saveTurnPlays(roomCode, next);
+      set({ turnPlays: next, sentPlayLabel: null });
     });
     
     socket.on('turn-changed', (nextPlayerId: string) => {
@@ -309,12 +361,17 @@ export const useGameStore = create<GameStore>((set, get) => ({
     socket.emit('draw-cards');
   },
   
-  playCard: (data: PlayCardData) => {
-    const { socket } = get();
+  playCard: (data: PlayCardData, label) => {
+    const { socket, roomCode, turnPlays } = get();
     if (!socket) return;
-    
+
     socket.emit('play-card', data);
-    set({ selectedCard: null });
+    set({
+      selectedCard: null,
+      sentPlayLabel: label ? { cardId: data.cardId, ...label } : null,
+      // Pick up plays saved before a refresh
+      turnPlays: turnPlays.turn === -1 ? loadTurnPlays(roomCode) : turnPlays,
+    });
   },
   
   endTurn: () => {
@@ -392,6 +449,8 @@ export const useGameStore = create<GameStore>((set, get) => ({
       discarding: false,
       log: [],
       lastError: null,
+      turnPlays: { turn: -1, plays: [] },
+      sentPlayLabel: null,
     });
 
     // A fresh connection, so the server stops sending this game's updates

@@ -1,0 +1,165 @@
+import type { ReactNode } from 'react';
+import Card from '../Card';
+import type { AnyCard, Player, PropertySet } from '../../../../shared/types';
+import { CardType } from '../../../../shared/types';
+import { setCards } from './setCards';
+import { colorDisplayNames, setVar } from '../../utils/colors';
+
+
+import type { SetLook } from './setCards';
+
+/** A set as a stack of cards, each one showing its top edge. */
+export function SetStack({
+  set,
+  size,
+  step,
+  look = 'normal',
+  open,
+  tag,
+  className,
+  onClick,
+}: {
+  set: PropertySet;
+  size: 'tiny' | 'small';
+  step: number;
+  look?: SetLook;
+  open?: boolean;
+  tag?: string | null;
+  className: string;
+  onClick?: () => void;
+}) {
+  const cards = setCards(set);
+  const [w, h] = size === 'tiny' ? [64, 89] : [96, 134];
+  const label = `${colorDisplayNames[set.color]} set, ${set.properties.length} of ${set.maxSize}${set.isComplete ? ', full' : ''}`;
+  const clickable = !!onClick && look !== 'dimmed';
+  return (
+    <div
+      className={`${className} ${look !== 'normal' ? `is-${look}` : ''} ${open ? 'is-open' : ''}`}
+      style={{ width: w, height: h + step * (cards.length - 1) }}
+      role={clickable ? 'button' : undefined}
+      tabIndex={clickable ? 0 : undefined}
+      aria-label={label}
+      aria-expanded={clickable ? !!open : undefined}
+      onClick={clickable ? onClick : undefined}
+      onKeyDown={clickable ? e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onClick?.(); } } : undefined}
+    >
+      {cards.map((c, i) => (
+        <div key={c.id} className="rt-stack-card" style={{ top: i * step, zIndex: i }}>
+          <Card card={c} size={size} activeColor={c.type === CardType.PROPERTY_WILDCARD ? set.color : undefined} />
+        </div>
+      ))}
+      {tag && <span className={`rt-set-tag ${set.isComplete ? 'is-full' : ''}`}>{tag}</span>}
+    </div>
+  );
+}
+
+/** An opened set: the cards side by side, with the set's name, progress and rent. */
+export function OpenSetPanel({
+  set,
+  below = true,
+  pickable,
+  pickedId,
+  onPick,
+  footer,
+  onClose,
+}: {
+  set: PropertySet;
+  below?: boolean;
+  /** In pick mode: which cards can be chosen. */
+  pickable?: (card: AnyCard) => boolean;
+  pickedId?: string | null;
+  onPick?: (card: AnyCard) => void;
+  footer?: ReactNode;
+  onClose: () => void;
+}) {
+  const cards = setCards(set);
+  return (
+    <div
+      className={`rt-openset ui-pane ${below ? '' : 'from-below'}`}
+      role="dialog"
+      aria-label={`${colorDisplayNames[set.color]} set`}
+      onClick={e => e.stopPropagation()}
+    >
+      <div className="rt-openset-head">
+        <span className="ui-swatch" style={{ background: setVar(set.color) }} />
+        <strong>{colorDisplayNames[set.color]}</strong>
+        <span>· {set.properties.length} of {set.maxSize}{set.isComplete ? ' · full set' : ''}</span>
+        <span className="rent">Rent ${set.rentValue}M</span>
+        <button type="button" className="rt-openset-close" aria-label="Close" onClick={onClose}>×</button>
+      </div>
+      <div className="rt-openset-cards">
+        {cards.map(c => {
+          const can = !!pickable?.(c);
+          return (
+            <div key={c.id} className={can && pickedId !== c.id ? 'pickable' : ''}>
+              <Card
+                card={c}
+                size="small"
+                activeColor={c.type === CardType.PROPERTY_WILDCARD ? set.color : undefined}
+                selected={pickedId === c.id}
+                onClick={can ? () => onPick?.(c) : undefined}
+              />
+            </div>
+          );
+        })}
+      </div>
+      {footer && <div className="rt-openset-foot">{footer}</div>}
+    </div>
+  );
+}
+
+/** One opponent at the rim: a chip with who they are, and their sets below it. */
+export function Seat({
+  player,
+  isTurn,
+  deciding,
+  openSetId,
+  lookOf,
+  tagOf,
+  onToggleSet,
+  panel,
+}: {
+  player: Player;
+  isTurn: boolean;
+  deciding: boolean;
+  openSetId: string | null;
+  lookOf: (set: PropertySet) => SetLook;
+  tagOf: (set: PropertySet) => string | null;
+  onToggleSet: (setId: string) => void;
+  panel: ReactNode;
+}) {
+  const sets = player.propertySets.filter(s => s.properties.length > 0 || s.hasHouse || s.hasHotel);
+  const full = sets.filter(s => s.isComplete).length;
+  const away = !player.connected;
+  return (
+    <div className="rt-seat">
+      <div className={`rt-chip ui-pane ${isTurn ? 'is-turn' : ''} ${away ? 'is-away' : ''}`}>
+        <span className={`rt-avatar ${away ? 'is-away' : ''}`} aria-hidden="true">{player.name.charAt(0).toUpperCase()}</span>
+        <span className="min-w-0">
+          <span className="rt-chip-name block">{player.name}</span>
+          <span className="rt-chip-sub block">
+            {away ? 'Away · ' : ''}{player.handCount} card{player.handCount === 1 ? '' : 's'} · ${player.bankValue}M · {full} set{full === 1 ? '' : 's'}
+          </span>
+        </span>
+        {deciding ? <span className="ui-badge">Deciding</span> : isTurn ? <span className="ui-badge">Turn</span> : null}
+      </div>
+      <div className="rt-minisets">
+        {sets.length === 0 && <span className="rt-noprops">No properties yet</span>}
+        {sets.map(set => (
+          <SetStack
+            key={set.id}
+            set={set}
+            size="tiny"
+            step={17}
+            className="rt-miniset"
+            look={lookOf(set)}
+            tag={tagOf(set)}
+            open={openSetId === set.id}
+            onClick={() => onToggleSet(set.id)}
+          />
+        ))}
+      </div>
+      {panel}
+    </div>
+  );
+}

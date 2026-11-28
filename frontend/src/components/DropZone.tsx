@@ -11,6 +11,8 @@ interface DropZoneProps {
   className?: string;
   activeClassName?: string;
   invalidClassName?: string;
+  /** Shown while a card that fits here is being dragged anywhere on the page. */
+  hintClassName?: string;
   label?: string;
 }
 
@@ -19,8 +21,9 @@ export default function DropZone({
   onDrop,
   canDrop,
   className = '',
-  activeClassName = 'ring-2 ring-retro-gold shadow-glow-gold',
-  invalidClassName = 'ring-2 ring-retro-burgundy shadow-glow-red',
+  activeClassName = 'rt-drop-active',
+  invalidClassName = 'rt-drop-bad',
+  hintClassName = 'rt-drop-hint',
   label,
 }: DropZoneProps) {
   const [{ isOver, canDropItem, fitsDragged }, dropConnector] = useDrop<DragItem, void, { isOver: boolean; canDropItem: boolean; fitsDragged: boolean }>(() => ({
@@ -44,14 +47,14 @@ export default function DropZone({
 
   const dropStateClass = isOver
     ? (canDropItem ? activeClassName : invalidClassName)
-    : (fitsDragged ? 'drop-hint' : '');
+    : (fitsDragged ? hintClassName : '');
 
   return (
     <div ref={ref} className={`relative transition-all duration-150 ${className} ${dropStateClass}`}>
       {children}
       {isOver && canDropItem && label && (
         <div className="absolute inset-0 flex items-center justify-center pointer-events-none z-20">
-          <span className="bg-retro-gold-bright text-retro-warm-black text-sm font-display font-bold px-4 py-2 rounded-full shadow-lg ring-2 ring-retro-warm-black/30">
+          <span className="ui-pane rounded-full px-4 py-2 text-sm font-semibold whitespace-nowrap">
             {label}
           </span>
         </div>

@@ -50,72 +50,53 @@ export default function ActionResponseModal({
   if (givenCard) atStake.push({ title: 'You would get', cards: [givenCard.card], set: givenCard.set });
 
   return (
-    <div className="modal-backdrop">
-      <div role="dialog" aria-modal="true" aria-labelledby="response-title" className="game-panel modal-panel max-w-lg">
-        <div className="modal-header">
-          <p className="modal-eyebrow">{iAmTarget ? 'Your answer is needed' : 'Blocked'}</p>
-          {iAmTarget ? (
-            <h3 id="response-title" className="text-retro-cream font-display text-2xl font-bold">
-              {nameOf(action.fromPlayerId)} played {action.cardName} on you
-            </h3>
-          ) : (
-            <h3 id="response-title" className="text-retro-cream font-display text-2xl font-bold">
-              {nameOf(action.targetPlayerId)} played Just Say No
-            </h3>
-          )}
-        </div>
+    <div className="ui-backdrop">
+      <div role="dialog" aria-modal="true" aria-labelledby="response-title" className="ui-dialog ui-pane max-w-lg">
+        <p className="ui-eyebrow">{iAmTarget ? 'Your answer is needed' : 'Blocked'}</p>
+        <h3 id="response-title">
+          {iAmTarget
+            ? `${nameOf(action.fromPlayerId)} played ${action.cardName} on you`
+            : `${nameOf(action.targetPlayerId)} played Just Say No`}
+        </h3>
+        {iAmTarget ? (
+          <p>{action.detail ? `They want ${action.detail}.` : 'Allow it, or block it with Just Say No.'}</p>
+        ) : (
+          <p>
+            Your {what} is blocked.
+            {canJustSayNo && ' You can play your own Just Say No to push it through.'}
+          </p>
+        )}
 
-        <div className="modal-body">
-          {iAmTarget ? (
-            <p className="text-retro-parchment/90 text-[15px] font-body">
-              {action.detail ? `They want ${action.detail}.` : 'Allow it, or block it with Just Say No.'}
-            </p>
-          ) : (
-            <p className="text-retro-parchment/90 text-[15px] font-body">
-              Your {what} is blocked.
-              {canJustSayNo && ' You can play your own Just Say No to push it through.'}
-            </p>
-          )}
-
-          {atStake.length > 0 && (
-            <div className="flex flex-wrap gap-x-6 gap-y-3 mt-4">
-              {atStake.map(group => (
-                <div key={group.title}>
-                  <p className="modal-label">{group.title}</p>
-                  <div className="flex gap-1.5">
-                    {group.cards.map(c => (
-                      <Card
-                        key={c.id}
-                        card={c}
-                        size="small"
-                        activeColor={c.type === 'PROPERTY_WILDCARD' ? group.set?.color : undefined}
-                      />
-                    ))}
-                  </div>
+        {atStake.length > 0 && (
+          <div className="flex flex-wrap gap-x-6 gap-y-3 mt-1">
+            {atStake.map(group => (
+              <div key={group.title}>
+                <p className="ui-label">{group.title}</p>
+                <div className="flex gap-1.5">
+                  {group.cards.map(c => (
+                    <Card
+                      key={c.id}
+                      card={c}
+                      size="small"
+                      activeColor={c.type === 'PROPERTY_WILDCARD' ? group.set?.color : undefined}
+                    />
+                  ))}
                 </div>
-              ))}
-            </div>
-          )}
+              </div>
+            ))}
+          </div>
+        )}
 
-          {iAmTarget && canJustSayNo && (
-            <p className="text-retro-parchment/75 text-sm font-body mt-4">
-              You hold a Just Say No. Playing it cancels this and does not use one of your plays.
-            </p>
-          )}
-        </div>
+        {iAmTarget && canJustSayNo && (
+          <p className="mt-4 text-[13px]">You hold a Just Say No. Playing it cancels this and does not use one of your plays.</p>
+        )}
 
-        <div className="modal-footer justify-end">
-          <button
-            onClick={() => onRespond('accept')}
-            className="btn-retro btn-retro-ghost px-4 py-2"
-          >
+        <div className="ui-dialog-foot">
+          <button type="button" onClick={() => onRespond('accept')} className="ui-btn ui-btn-secondary">
             {iAmTarget ? 'Allow it' : 'Let it go'}
           </button>
           {canJustSayNo && (
-            <button
-              onClick={() => onRespond('just-say-no')}
-              className="btn-retro btn-retro-primary px-5 py-2"
-            >
+            <button type="button" onClick={() => onRespond('just-say-no')} className="ui-btn ui-btn-danger">
               Just Say No
             </button>
           )}
