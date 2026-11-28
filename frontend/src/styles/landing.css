@@ -206,6 +206,13 @@
   font-weight: 600;
 }
 .lp-chip span { width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0; }
+.tip-link { display: inline-flex; align-items: center; gap: 6px; }
+.tip-cup { flex-shrink: 0; }
+.lp-nav .lp-nav-tip { color: var(--brass-dark-11); }
+.lp-nav .lp-nav-tip:hover { color: var(--brass-dark-12); }
+.lp-tip { margin-top: 28px; font-size: 14.5px; color: var(--felt-light-11); }
+.lp-tip .tip-link { color: var(--emerald-light-11); font-weight: 600; vertical-align: bottom; }
+.lp-tip .tip-cup { width: 15px; height: 15px; }
 .lp-more {
   display: inline-block;
   margin-top: 24px;
@@ -233,6 +240,7 @@
 @media (max-width: 560px) {
   .lp-header { padding: 16px; }
   .lp-brand-sub { display: none; }
+  .lp-nav .lp-nav-tip { display: none; }
   .lp-nav { gap: 16px; font-size: 13px; }
   .lp-hero { padding: 4px 16px 0; }
   .lp h1 { font-size: 38px; }

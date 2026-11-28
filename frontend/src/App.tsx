@@ -1,4 +1,6 @@
 import { useEffect, useRef } from 'react';
+import type { ReactNode } from 'react';
+import SiteHeader from './components/SiteHeader';
 import {
   BrowserRouter,
   Routes,
@@ -13,6 +15,22 @@ import LobbyPage from './pages/LobbyPage';
 import GamePage from './pages/GamePage';
 import CardGalleryPage from './pages/CardGalleryPage';
 import HowToPlayPage from './pages/HowToPlayPage';
+import ShareImagePage from './pages/ShareImagePage';
+
+/** A waiting screen in the site's style, while the game connects. */
+function StatusScreen({ title, children }: { title: string; children?: ReactNode }) {
+  return (
+    <div className="lp">
+      <SiteHeader />
+      <main className="lb-main">
+        <div className="ui-pane lb-pane" role="status">
+          <h1>{title}</h1>
+          {children && <p className="lb-sub">{children}</p>}
+        </div>
+      </main>
+    </div>
+  );
+}
 
 // This component handles the game route with room code parameter
 function GameContainer() {
@@ -115,13 +133,7 @@ function GameContainer() {
   // While connecting or attempting reconnection, show loading
   if (!connected) {
     return (
-      <div className="flex flex-col items-center justify-center min-h-screen p-8">
-        <div className="game-panel art-deco-corners p-8 max-w-md w-full text-center">
-          <h1 className="font-display text-2xl font-bold text-retro-gold-text">
-            Connecting...
-          </h1>
-        </div>
-      </div>
+      <StatusScreen title="Connecting…" />
     );
   }
 
@@ -133,20 +145,10 @@ function GameContainer() {
       if (session.roomCode === urlRoomCode) {
         // Still attempting reconnection, show loading
         return (
-          <div className="flex flex-col items-center justify-center min-h-screen p-8">
-            <div className="game-panel art-deco-corners p-8 max-w-md w-full text-center">
-              <h1 className="font-display text-2xl font-bold mb-4 text-retro-gold-text">
-                Reconnecting to game...
-              </h1>
-              <div className="text-retro-parchment/90 font-body mt-2">
-                <p>Room: <span className="font-mono text-retro-gold-text">{session.roomCode}</span></p>
-                <p>Player: {session.playerName}</p>
-              </div>
-              <div className="mt-4 text-sm text-retro-parchment/70 font-body">
-                If this takes too long, the game may have ended.
-              </div>
-            </div>
-          </div>
+          <StatusScreen title="Reconnecting to your game…">
+            You’re <strong>{session.playerName}</strong> in room <strong className="lp-code">{session.roomCode}</strong>.
+            If this takes too long, the game may have ended.
+          </StatusScreen>
         );
       }
     } catch (e) {
@@ -201,6 +203,7 @@ function AppRouter() {
       <Route path="/how-to-play" element={<HowToPlayPage />} />
       <Route path="/game/:roomCode" element={<GameContainer />} />
       {import.meta.env.DEV && <Route path="/dev/cards" element={<CardGalleryPage />} />}
+      {import.meta.env.DEV && <Route path="/dev/share-image" element={<ShareImagePage />} />}
       <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>
   );

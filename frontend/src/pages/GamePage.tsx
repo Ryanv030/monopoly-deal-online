@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import TipLink from '../components/TipLink';
 import type { CSSProperties, ReactNode } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { DndProvider } from 'react-dnd';
@@ -1032,6 +1033,7 @@ export default function GamePage() {
               <button type="button" onClick={handleLeave} className="ui-btn ui-btn-secondary">Leave table</button>
               <button type="button" onClick={playAgain} className="ui-btn ui-btn-primary">Play again</button>
             </div>
+            <p className="rt-tip">Enjoyed the game? <TipLink>Buy me a coffee</TipLink></p>
           </div>
         </div>
       )}

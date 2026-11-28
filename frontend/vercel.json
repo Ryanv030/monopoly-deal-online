@@ -1,5 +1,17 @@
 {
   "rewrites": [
+    { "source": "/how-to-play", "destination": "/how-to-play.html" },
+    { "source": "/game/:code", "destination": "/invite.html" },
     { "source": "/(.*)", "destination": "/index.html" }
+  ],
+  "headers": [
+    {
+      "source": "/game/(.*)",
+      "headers": [{ "key": "X-Robots-Tag", "value": "noindex" }]
+    },
+    {
+      "source": "/share-(.*).png",
+      "headers": [{ "key": "Cache-Control", "value": "public, max-age=86400" }]
+    }
   ]
 }

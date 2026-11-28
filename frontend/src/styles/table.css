@@ -576,3 +576,8 @@
 .rt-alert { display: flex; align-items: center; gap: 14px; padding: 12px 12px 12px 16px; }
 .rt-alert p { flex: 1; font-size: 13px; line-height: 18px; color: var(--felt-light-11); }
 .rt-alert p b { color: var(--felt-light-12); }
+
+/* the tip line under the game over buttons */
+.rt-tip { margin-top: 14px; font-size: 13px; color: var(--felt-light-10); }
+.rt-tip .tip-link { color: var(--emerald-light-11); font-weight: 600; vertical-align: bottom; }
+.rt-tip .tip-cup { width: 14px; height: 14px; }

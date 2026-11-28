@@ -92,6 +92,12 @@ The live game runs the frontend on Vercel and the server and database on Railway
 
 Anyone who can reach your server can make rooms on it, and there is no sign-in. That's fine for friends, but put it behind something if you open it to the world.
 
+### Page titles and share previews
+
+Each page's title, description and share preview live in `frontend/seo.ts`. Link previews don't run the app, so the build writes a separate HTML file for the guide (`how-to-play.html`) and for invite links (`invite.html`), and `frontend/vercel.json` points each address at its file.
+
+The share images in `frontend/public/share-*.png` are screenshots of a dev-only page. To remake them, run the frontend dev server, open `/dev/share-image?v=home` (or `rules`, `invite`) in a 1200×630 window, and screenshot the picture.
+
 ## Contributing
 
 Issues and pull requests are welcome. Run the tests, lint and build above before you send one.

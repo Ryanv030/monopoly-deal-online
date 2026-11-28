@@ -3,21 +3,12 @@ import type { CSSProperties, FormEvent } from 'react';
 import { useGameStore } from '../store/gameStore';
 import Card from '../components/Card';
 import SiteHeader, { REPO_URL } from '../components/SiteHeader';
-import { ActionType, CardType, PropertyColor, RentType } from '../../../shared/types';
-import type { AnyCard } from '../../../shared/types';
-
-/** The hand fanned over the table edge: one of each kind of card. */
-const HAND: { card: AnyCard; activeColor?: PropertyColor }[] = [
-  { card: { id: 'l-money', type: CardType.MONEY, value: 5 } },
-  { card: { id: 'l-prop', type: CardType.PROPERTY, value: 4, color: PropertyColor.BLUE, name: 'Boardwalk', rentValues: [3, 8] } },
-  { card: { id: 'l-sly', type: CardType.ACTION, value: 3, actionType: ActionType.SLY_DEAL, description: '' } },
-  { card: { id: 'l-wild', type: CardType.PROPERTY_WILDCARD, value: 4, colors: [PropertyColor.GREEN, PropertyColor.RAILROAD] }, activeColor: PropertyColor.GREEN },
-  { card: { id: 'l-rent', type: CardType.RENT, value: 1, rentType: RentType.STANDARD, colors: [PropertyColor.ORANGE, PropertyColor.PINK] } },
-];
+import { HAND } from '../utils/sampleHand';
+import TipLink from '../components/TipLink';
 
 const STEPS = [
   ['Draw 2', 'Start your turn with two cards from the deck. Pass Go gets you two more.'],
-  ['Play up to 3', 'Bank money, lay down properties, or play actions. Anything can be banked.'],
+  ['Play up to 3', 'Bank money, lay down properties, or play actions. Action cards can be banked as money too.'],
   ['Charge and steal', 'Rent, Debt Collector, Sly Deal, Forced Deal. Just Say No stops them cold.'],
   ['3 full sets wins', 'First to finish three complete property sets takes the game.'],
 ];
@@ -75,6 +66,7 @@ export default function LandingPage({ prefilledRoomCode }: LandingPageProps) {
       <SiteHeader>
         <a href="/how-to-play">How to play</a>
         <a href={REPO_URL} target="_blank" rel="noreferrer">GitHub</a>
+        <TipLink className="lp-nav-tip" />
       </SiteHeader>
 
       <section className="lp-hero">
@@ -170,6 +162,7 @@ export default function LandingPage({ prefilledRoomCode }: LandingPageProps) {
             ))}
           </ul>
           <a href="/how-to-play" className="lp-more">Read the full rules</a>
+          <p className="lp-tip">Free to play, with no ads. If you’re enjoying it, <TipLink>buy me a coffee</TipLink>.</p>
           <p className="lp-foot">
             A fan project. Not affiliated with or endorsed by Hasbro, which owns Monopoly and Monopoly Deal.
           </p>

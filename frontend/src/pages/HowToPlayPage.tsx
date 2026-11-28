@@ -10,6 +10,7 @@ import type { ActionCard, AnyCard, PropertyCard, PropertyWildcard, RentCard } fr
 import { getEdition, money, setEdition } from '../utils/edition';
 import { colorDisplayNames, SET_COLORS, setVar } from '../utils/colors';
 import { ACTION_NAMES } from '../utils/playLabel';
+import TipLink from '../components/TipLink';
 
 /*
  * The full rules, written to match what the game engine does. The card counts,
@@ -95,8 +96,9 @@ export default function HowToPlayPage() {
   setEdition(edition);
 
   useEffect(() => {
-    document.title = 'How to play · Monopoly Deal Online';
-    return () => { document.title = 'Monopoly Deal Online'; };
+    const before = document.title;
+    document.title = 'How to play Monopoly Deal · Rules and card guide';
+    return () => { document.title = before; };
   }, []);
 
   const deck: AnyCard[] = useMemo(() => localiseDeck(createDeck(), edition), [edition]);
@@ -129,6 +131,7 @@ export default function HowToPlayPage() {
       <SiteHeader>
         <a href="/">Play</a>
         <a href={REPO_URL} target="_blank" rel="noreferrer">GitHub</a>
+        <TipLink className="lp-nav-tip" />
       </SiteHeader>
 
       <header className="hp-hero">
@@ -414,6 +417,7 @@ export default function HowToPlayPage() {
               </p>
             </Section>
 
+            <p className="lp-tip">Free to play, with no ads. If you’re enjoying it, <TipLink>buy me a coffee</TipLink>.</p>
             <p className="lp-foot">
               A fan project. Not affiliated with or endorsed by Hasbro, which owns Monopoly and Monopoly Deal.
             </p>
