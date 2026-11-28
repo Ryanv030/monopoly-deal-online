@@ -301,12 +301,16 @@ export const useGameStore = create<GameStore>((set, get) => ({
     const { socket } = get();
     if (!socket) return;
     
-    set({ playerName, roomCode });
-    
-    // Wait for the room-joined response to get playerId
-    socket.once('room-joined', ({ playerId }) => {
-      set({ playerId });
-      
+    set({ playerName, lastError: null });
+
+    // Only take the room once the server lets us in, so a wrong code leaves
+    // the player on the landing page with the server's reason instead of a
+    // lobby that never loads.
+    const onError = () => socket.off('room-joined', onJoined);
+    const onJoined = ({ playerId }: { playerId: string }) => {
+      socket.off('error', onError);
+      set({ playerId, roomCode });
+
       // Store session for reconnection
       localStorage.setItem('monopoly-deal-session', JSON.stringify({
         roomCode,
@@ -314,8 +318,10 @@ export const useGameStore = create<GameStore>((set, get) => ({
         playerName,
         timestamp: Date.now()
       }));
-    });
-    
+    };
+    socket.once('room-joined', onJoined);
+    socket.once('error', onError);
+
     socket.emit('join-room', { roomCode, playerName } as JoinRoomData);
   },
   

@@ -1,166 +1,137 @@
+import { useState } from 'react';
 import { useGameStore } from '../store/gameStore';
 import { EDITIONS, EDITION_LABELS } from '../../../shared/edition';
+import SiteHeader from '../components/SiteHeader';
+
+const MAX_PLAYERS = 5;
+const EDITION_NOTES = {
+  US: 'Mediterranean to Boardwalk, railroads, $3M',
+  UK: 'Old Kent Road to Mayfair, stations, 3M',
+} as const;
 
 export default function LobbyPage() {
   const { roomCode, gameState, playerId, startGame, chooseEdition } = useGameStore();
-
-  const currentPlayer = gameState?.players.find(p => p.id === playerId);
-  const isHost = currentPlayer?.isHost || false;
-  const canStart = isHost && (gameState?.players.length || 0) >= 2;
+  const [copied, setCopied] = useState(false);
 
   if (!gameState) {
     return (
-      <div className="flex flex-col items-center justify-center min-h-screen bg-retro-table retro-noise p-8">
-        <div className="game-panel art-deco-corners max-w-2xl w-full text-center">
-          <h1 className="font-display text-3xl font-bold text-retro-gold mb-4">
-            Loading Game...
-          </h1>
-          <p className="text-retro-parchment/60 font-body">
-            Connecting to room <span className="font-mono text-retro-gold">{roomCode}</span>...
-          </p>
-        </div>
+      <div className="lp">
+        <SiteHeader />
+        <main className="lb-main">
+          <div className="ui-pane lb-pane" role="status">
+            <h1>Joining room…</h1>
+            <p className="lb-sub">
+              Connecting to <strong className="lp-code">{roomCode}</strong>.
+            </p>
+          </div>
+        </main>
       </div>
     );
   }
 
-  return (
-    <div className="flex flex-col items-center justify-center min-h-screen bg-retro-table retro-noise p-8">
-      <div className="game-panel art-deco-corners max-w-2xl w-full">
-        <h1 className="font-display text-3xl font-bold text-center mb-6 text-retro-gold">
-          Game Lobby
-        </h1>
+  const players = gameState.players;
+  const isHost = players.find(p => p.id === playerId)?.isHost ?? false;
+  const canStart = isHost && players.length >= 2;
+  const inviteLink = `${window.location.origin}/game/${roomCode}`;
+  const edition = gameState.edition ?? 'US';
 
-        {/* Room Code Display */}
-        <div className="bg-retro-walnut/50 rounded-xl p-6 mb-6 border border-retro-gold-dark/30">
-          <p className="text-center text-retro-parchment/80 mb-2 font-display uppercase tracking-wide text-sm">Room Code</p>
-          <p className="text-center text-5xl font-mono font-bold text-retro-gold tracking-[0.3em]">
-            {roomCode}
-          </p>
-          <div className="mt-4">
-            <p className="text-sm text-retro-parchment/75 text-center mb-2 font-body">Share this link to invite players:</p>
-            <div className="flex items-center gap-2">
+  const copy = async () => {
+    try {
+      await navigator.clipboard.writeText(inviteLink);
+      setCopied(true);
+      setTimeout(() => setCopied(false), 1800);
+    } catch {
+      // Clipboard blocked: the link is still there to select by hand
+    }
+  };
+
+  return (
+    <div className="lp">
+      <SiteHeader />
+      <main className="lb-main">
+        <div className="ui-pane lb-pane">
+          <span className="ui-eyebrow">Lobby</span>
+          <h1>Get everyone to the table</h1>
+          <p className="lb-sub">Send friends the code or the link. Two to five players can join.</p>
+
+          <div className="lb-code">
+            <span className="ui-eyebrow">Room code</span>
+            <strong className="lb-code-value">{roomCode}</strong>
+            <div className="lb-link">
+              <label htmlFor="invite-link" className="sr-only">Invite link</label>
               <input
-                type="text"
-                value={`${window.location.origin}/game/${roomCode}`}
+                id="invite-link"
+                className="lp-field"
+                value={inviteLink}
                 readOnly
-                className="flex-1 min-w-0 px-3 py-2 bg-retro-walnut/60 border border-retro-gold-dark/40 rounded-lg text-retro-parchment/90 text-sm font-mono"
-                onClick={(e) => e.currentTarget.select()}
+                onFocus={e => e.currentTarget.select()}
               />
-              <button
-                onClick={() => {
-                  navigator.clipboard.writeText(`${window.location.origin}/game/${roomCode}`);
-                }}
-                className="btn-retro btn-retro-outline text-sm"
-              >
-                Copy
+              <button type="button" className="ui-btn ui-btn-secondary" onClick={copy}>
+                {copied ? 'Copied' : 'Copy link'}
               </button>
             </div>
           </div>
-        </div>
 
-        {/* Players List */}
-        <div className="mb-6">
-          <h2 className="font-display text-xl font-semibold mb-4 text-retro-cream flex items-center gap-2">
-            Players
-            <span className="text-retro-parchment/75 text-sm font-normal">
-              ({gameState?.players.length || 0}/5)
-            </span>
-          </h2>
-
-          <div className="space-y-2">
-            {gameState?.players.map((player) => (
-              <div
-                key={player.id}
-                className={`flex items-center justify-between bg-retro-walnut/30 rounded-xl p-4 border ${
-                  player.id === playerId
-                    ? 'border-retro-gold-dark/50 bg-retro-gold/5'
-                    : 'border-retro-gold-dark/20'
-                }`}
-              >
-                <div className="flex items-center gap-3">
-                  <div className={`w-3 h-3 rounded-full ${
-                    player.connected ? 'bg-retro-money shadow-glow-green' : 'bg-retro-warm-gray'
-                  }`} />
-                  <span className="font-display font-medium text-retro-cream">
+          <section className="lb-section" aria-labelledby="lb-players">
+            <div className="lb-section-head">
+              <h2 id="lb-players">Players</h2>
+              <span className="lb-count">{players.length} of {MAX_PLAYERS}</span>
+            </div>
+            <ul className="lb-players">
+              {players.map(player => (
+                <li key={player.id} className={`lb-player ${player.id === playerId ? 'is-me' : ''}`}>
+                  <span className="lb-avatar" aria-hidden="true">
+                    {player.name.trim().charAt(0).toUpperCase() || '?'}
+                    <span className={`lb-dot ${player.connected ? 'is-on' : ''}`} />
+                  </span>
+                  <span className="lb-name">
                     {player.name}
+                    {player.id === playerId && <span className="lb-you"> (you)</span>}
+                    {!player.connected && <span className="lb-you"> · away</span>}
                   </span>
-                  {player.id === playerId && (
-                    <span className="text-sm text-retro-gold font-body">(You)</span>
-                  )}
-                </div>
-                {player.isHost && (
-                  <span className="bg-retro-gold/20 text-retro-gold px-3 py-1 rounded-full text-sm font-display font-medium">
-                    Host
-                  </span>
-                )}
-              </div>
-            ))}
+                  {player.isHost && <span className="ui-badge">Host</span>}
+                </li>
+              ))}
+              {Array.from({ length: MAX_PLAYERS - players.length }).map((_, i) => (
+                <li key={`empty-${i}`} className="lb-empty">Open seat</li>
+              ))}
+            </ul>
+          </section>
 
-            {/* Empty slots */}
-            {Array.from({ length: 5 - (gameState?.players.length || 0) }).map((_, i) => (
-              <div
-                key={`empty-${i}`}
-                className="bg-retro-walnut/20 rounded-xl p-3 text-retro-parchment/55 text-center border-2 border-dashed border-retro-gold-dark/25 font-body"
-              >
-                Waiting for player...
-              </div>
-            ))}
-          </div>
-        </div>
-
-        {/* Which country's cards: the host picks, everyone sees it */}
-        <div className="mb-6">
-          <h2 className="font-display text-xl font-semibold mb-3 text-retro-cream">Cards</h2>
-          <div role="radiogroup" aria-label="Which country's cards" className="grid grid-cols-2 gap-2">
-            {EDITIONS.map(edition => {
-              const on = (gameState.edition ?? 'US') === edition;
-              return (
+          {/* Which country's cards: the host picks, everyone sees it */}
+          <section className="lb-section" aria-labelledby="lb-cards">
+            <div className="lb-section-head">
+              <h2 id="lb-cards">Cards</h2>
+            </div>
+            <div role="radiogroup" aria-labelledby="lb-cards" className="lb-editions">
+              {EDITIONS.map(e => (
                 <button
-                  key={edition}
+                  key={e}
                   type="button"
                   role="radio"
-                  aria-checked={on}
+                  aria-checked={edition === e}
                   disabled={!isHost}
-                  onClick={() => chooseEdition(edition)}
-                  className={`rounded-xl p-3 border text-left font-body transition-colors ${
-                    on
-                      ? 'border-retro-gold bg-retro-gold/15 text-retro-cream'
-                      : 'border-retro-gold-dark/25 bg-retro-walnut/30 text-retro-parchment/75'
-                  } ${isHost ? 'hover:border-retro-gold/70 cursor-pointer' : 'cursor-default'}`}
+                  onClick={() => chooseEdition(e)}
+                  className="ui-choice lb-edition"
                 >
-                  <span className="block font-display font-semibold">{EDITION_LABELS[edition]}</span>
-                  <span className="block text-sm opacity-80">
-                    {edition === 'UK' ? 'Old Kent Road to Mayfair, stations, 3M' : 'Mediterranean to Boardwalk, railroads, $3M'}
-                  </span>
+                  {EDITION_LABELS[e]}
+                  <span>{EDITION_NOTES[e]}</span>
                 </button>
-              );
-            })}
-          </div>
-          {!isHost && <p className="text-sm text-retro-parchment/60 mt-2 font-body">The host picks the cards.</p>}
-        </div>
+              ))}
+            </div>
+            {!isHost && <p className="lb-note">The host picks the cards.</p>}
+          </section>
 
-        {/* Start Game Button */}
-        {isHost ? (
-          <button
-            onClick={startGame}
-            disabled={!canStart}
-            className="w-full btn-retro btn-retro-gold py-4 px-6 text-lg"
-          >
-            {canStart ? 'Start Game' : `Need ${2 - (gameState?.players.length || 0)} more player(s)`}
-          </button>
-        ) : (
-          <div className="text-center text-retro-parchment/85 bg-retro-walnut/40 border border-retro-gold-dark/30 py-4 px-6 rounded-xl font-body">
-            Waiting for host to start the game...
-          </div>
-        )}
-
-        {/* Game Rules Hint */}
-        <div className="mt-6 p-4 bg-retro-gold/5 rounded-xl border border-retro-gold-dark/20">
-          <p className="text-sm text-retro-gold-text text-center font-body">
-            First player to collect 3 complete property sets wins!
-          </p>
+          {isHost ? (
+            <button type="button" onClick={startGame} disabled={!canStart} className="ui-btn ui-btn-primary lb-start">
+              {canStart ? 'Start Game' : 'Waiting for one more player'}
+            </button>
+          ) : (
+            <p className="lb-waiting" role="status">Waiting for the host to start the game</p>
+          )}
+          <p className="lb-rule">First to collect three complete property sets wins.</p>
         </div>
-      </div>
+      </main>
     </div>
   );
 }
