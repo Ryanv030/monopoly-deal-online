@@ -91,7 +91,7 @@ export class GameEngine {
     this.edition = edition;
   }
 
-  /** "$3M", or "£3M" with UK cards */
+  /** "$3M", or "3M" with UK cards */
   private money(amount: number | string) {
     return moneyText(amount, this.edition);
   }

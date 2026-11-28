@@ -130,7 +130,7 @@ export default function LobbyPage() {
                 >
                   <span className="block font-display font-semibold">{EDITION_LABELS[edition]}</span>
                   <span className="block text-sm opacity-80">
-                    {edition === 'UK' ? 'Old Kent Road to Mayfair, stations, £' : 'Mediterranean to Boardwalk, railroads, $'}
+                    {edition === 'UK' ? 'Old Kent Road to Mayfair, stations, 3M' : 'Mediterranean to Boardwalk, railroads, $3M'}
                   </span>
                 </button>
               );

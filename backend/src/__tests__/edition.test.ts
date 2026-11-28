@@ -20,7 +20,7 @@ describe('editions', () => {
 
   it('money and the railroad set follow the edition', () => {
     expect(moneyText(3, 'US')).toBe('$3M');
-    expect(moneyText(3, 'UK')).toBe('£3M');
+    expect(moneyText(3, 'UK')).toBe('3M');
     expect(colorName('RAILROAD', 'UK')).toBe('Station');
     expect(colorName('RAILROAD', 'US')).toBe('Railroad');
   });

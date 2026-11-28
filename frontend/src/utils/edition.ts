@@ -16,8 +16,8 @@ export function getEdition(): Edition {
   return current;
 }
 
-/** "$" or "£" */
+/** "$", or nothing on UK cards */
 export const currency = () => currencySymbol(current);
 
-/** "$3M" or "£3M" */
+/** "$3M", or "3M" on UK cards */
 export const money = (amount: number | string) => `${currency()}${amount}M`;

@@ -2,7 +2,8 @@ import type { AnyCard, PropertyColor } from './types';
 
 /**
  * Which country's cards a game uses. The rules and the deck are the same; the
- * street names, the railroad set's name and the money symbol change.
+ * street names and the railroad set's name change, and UK cards print money
+ * as a bare "3M" with no currency symbol.
  */
 export type Edition = 'US' | 'UK';
 export const EDITIONS: Edition[] = ['US', 'UK'];
@@ -61,10 +62,10 @@ export function localiseDeck(deck: AnyCard[], edition: Edition): AnyCard[] {
 }
 
 export function currencySymbol(edition: Edition): string {
-  return edition === 'UK' ? '£' : '$';
+  return edition === 'UK' ? '' : '$';
 }
 
-/** "$3M" or "£3M" */
+/** "$3M", or "3M" on UK cards */
 export function moneyText(amount: number | string, edition: Edition): string {
   return `${currencySymbol(edition)}${amount}M`;
 }
