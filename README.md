@@ -90,7 +90,7 @@ The live game runs the frontend on Vercel and the server and database on Railway
 - **Frontend**: build `frontend/` and set `VITE_BACKEND_URL` to the server's address.
 - **Server**: from the repo root, `npm run build` then `npm start`. Set `DATABASE_URL`, and `CLIENT_URL` to the frontend's address (several addresses can be listed with commas). `npm start` applies any new database changes before the server starts.
 
-Anyone who can reach your server can make rooms on it, and there is no sign-in. That's fine for friends, but put it behind something if you open it to the world.
+Anyone who can reach your server can make rooms on it, and there is no sign-in. The server has limits so one person or script can't run up your bill: limits on connections per network, rooms per hour, join tries per minute, and how fast and how much each connection can send. The defaults are in `backend/src/abuse.ts`, and each one can be changed with an environment variable (`MAX_ROOMS_PER_IP` and others). It also deletes games nobody is at any more: lobbies and finished games after a day, and games in progress after a week. Set a spending limit with your host as well.
 
 ### Page titles and share previews
 

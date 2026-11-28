@@ -185,7 +185,8 @@
   animation: ui-rise 0.18s ease-out both;
 }
 .ui-dialog h3 { margin: 4px 0 6px; font-size: 20px; line-height: 26px; font-weight: 700; letter-spacing: -0.01em; color: var(--felt-light-12); }
-.ui-dialog p { font-size: 14px; line-height: 20px; color: var(--felt-light-11); }
+/* Not the text printed on cards shown inside a dialog */
+.ui-dialog p:not(.card-face *) { font-size: 14px; line-height: 20px; color: var(--felt-light-11); }
 .ui-dialog .ui-label { margin: 14px 0 8px; font-size: 12px; font-weight: 600; color: var(--felt-light-11); }
 .ui-dialog-foot { display: flex; align-items: center; justify-content: flex-end; gap: 8px; margin-top: 18px; }
 @keyframes ui-fade { from { opacity: 0; } }

@@ -16,6 +16,7 @@ import { GameEngine } from './GameEngine';
 
 // How long a player has to be gone before the others may move on without them
 const SKIP_GRACE_MS = Number(process.env.SKIP_GRACE_MS ?? 15000);
+const DAY_MS = 24 * 60 * 60 * 1000;
 
 export class GameManager {
   private prisma: PrismaClient;
@@ -43,8 +44,52 @@ export class GameManager {
   async runExclusive<T>(roomCode: string, work: () => Promise<T>): Promise<T> {
     const previous = this.roomLocks.get(roomCode) ?? Promise.resolve();
     const next = previous.then(work, work);
-    this.roomLocks.set(roomCode, next.catch(() => undefined));
+    const tail = next.catch(() => undefined);
+    this.roomLocks.set(roomCode, tail);
+    // Forget the room once nothing else is queued behind this work
+    tail.then(() => {
+      if (this.roomLocks.get(roomCode) === tail) this.roomLocks.delete(roomCode);
+    });
     return next;
+  }
+
+  /**
+   * Deletes games nobody is at any more, with everything in them, so the
+   * database doesn't keep growing. A lobby or finished game goes after a day
+   * without changes; a game in progress after a week. Games with anyone
+   * connected are always kept. Returns how many were deleted.
+   */
+  async deleteOldGames(now = Date.now()): Promise<number> {
+    const before = (ms: number) => new Date(now - ms);
+    const nobodyHere = { players: { none: { connectionStatus: 'CONNECTED' as const } } };
+    const old = await this.prisma.game.findMany({
+      where: {
+        ...nobodyHere,
+        OR: [
+          { status: { in: ['WAITING', 'COMPLETED', 'ABANDONED'] }, updatedAt: { lt: before(DAY_MS) } },
+          { status: 'IN_PROGRESS', updatedAt: { lt: before(7 * DAY_MS) } },
+        ],
+      },
+      select: { id: true, roomCode: true },
+      take: 500,
+    });
+
+    let deleted = 0;
+    for (const game of old) {
+      await this.runExclusive(game.roomCode, async () => {
+        // Check again inside the lock, in case someone came back in the meantime
+        const result = await this.prisma.game.deleteMany({ where: { id: game.id, ...nobodyHere } });
+        if (result.count > 0) {
+          deleted++;
+          this.gameEngines.delete(game.roomCode);
+        }
+      });
+    }
+
+    for (const [playerId, at] of this.disconnectedAt) {
+      if (now - at > 7 * DAY_MS) this.disconnectedAt.delete(playerId);
+    }
+    return deleted;
   }
 
   /**

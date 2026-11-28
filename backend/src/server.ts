@@ -6,6 +6,7 @@ import dotenv from 'dotenv';
 import { PrismaClient } from '@prisma/client';
 import { SocketEvents } from '../../shared/types';
 import { GameManager } from './game/GameManager';
+import { LIMITS, RateLimiter, Counter, clientIp, cleanName, cleanRoomCode, isId } from './abuse';
 
 dotenv.config();
 
@@ -29,7 +30,7 @@ const corsOptions = {
 
 // Apply CORS middleware
 app.use(cors(corsOptions));
-app.use(express.json());
+app.use(express.json({ limit: '10kb' }));
 
 // Configure Socket.io with CORS
 const io = new Server(httpServer, {
@@ -39,6 +40,33 @@ const io = new Server(httpServer, {
     methods: ['GET', 'POST'],
   },
   transports: ['websocket', 'polling'],
+  // Game messages are a few hundred bytes; the default allows a megabyte
+  maxHttpBufferSize: LIMITS.maxMessageBytes,
+});
+
+// ---------- Limits, so a script can't run up the server bill ----------
+const openConnections = new Counter();
+const roomsByIp = new RateLimiter(LIMITS.roomsPerIp, LIMITS.roomWindowMs);
+const roomsByEveryone = new RateLimiter(LIMITS.rooms, LIMITS.roomWindowMs);
+const joinsByIp = new RateLimiter(LIMITS.joinsPerIp, 60 * 1000);
+const eventsBySocket = new RateLimiter(LIMITS.eventsPerSocket, LIMITS.eventWindowMs);
+
+io.use((socket, next) => {
+  const ip = clientIp(socket.handshake.headers, socket.handshake.address);
+  if (openConnections.total >= LIMITS.connections) {
+    return next(new Error('The server is full right now. Try again in a few minutes.'));
+  }
+  if (openConnections.get(ip) >= LIMITS.connectionsPerIp) {
+    console.warn(`Refused a connection: ${ip} already has ${openConnections.get(ip)} open`);
+    return next(new Error('Too many tabs open from your network. Close a few and try again.'));
+  }
+  socket.data.ip = ip;
+  openConnections.add(ip);
+  socket.on('disconnect', () => {
+    openConnections.remove(ip);
+    eventsBySocket.forget(socket.id);
+  });
+  next();
 });
 
 const prisma = new PrismaClient();
@@ -80,6 +108,31 @@ async function publish(roomCode: string) {
 
 io.on('connection', (socket) => {
   console.log(`Client connected: ${socket.id}`);
+  const ip: string = socket.data.ip;
+
+  // Every message counts against the connection's allowance. Past it, messages
+  // are dropped; a connection that keeps going well past it is closed.
+  let dropped = 0;
+  socket.use((_packet, next) => {
+    if (eventsBySocket.take(socket.id)) {
+      dropped = 0;
+      return next();
+    }
+    dropped++;
+    if (dropped === 1) socket.emit('error', 'Slow down a little. Try that again in a moment.');
+    if (dropped > LIMITS.eventsPerSocket) {
+      console.warn(`Closed a connection from ${ip} for sending too fast`);
+      socket.disconnect(true);
+    }
+  });
+
+  // Joining looks up rooms by code, so it's capped per network to stop
+  // anyone guessing codes
+  const allowJoin = () => {
+    if (joinsByIp.take(ip)) return true;
+    socket.emit('error', `Too many tries. Wait ${joinsByIp.retryAfter(ip)} seconds and try again.`);
+    return false;
+  };
 
   // Registers a handler for a move in a game that has started. Moves in the
   // same room run one at a time, and every player gets the new state after.
@@ -111,8 +164,25 @@ io.on('connection', (socket) => {
   };
 
   socket.on('create-room', async (data) => {
+    let playerName: string;
     try {
-      const result = await gameManager.createRoom(socket.id, data.playerName);
+      playerName = cleanName(data?.playerName);
+    } catch (error) {
+      socket.emit('error', (error as Error).message);
+      return;
+    }
+    if (!roomsByIp.take(ip)) {
+      console.warn(`Refused a new room: ${ip} is at the limit`);
+      socket.emit('error', 'You’ve made a lot of rooms in the last hour. Try again later.');
+      return;
+    }
+    if (!roomsByEveryone.take('all')) {
+      console.warn('Refused a new room: the server is at its hourly limit');
+      socket.emit('error', 'The server is busy right now. Try again later.');
+      return;
+    }
+    try {
+      const result = await gameManager.createRoom(socket.id, playerName);
       socket.join(result.roomCode);
       socket.emit('room-created', result);
       
@@ -126,10 +196,12 @@ io.on('connection', (socket) => {
   });
   
   socket.on('join-room', async (data) => {
+    if (!allowJoin()) return;
     try {
-      const roomCode = String(data.roomCode || '').toUpperCase();
+      const roomCode = cleanRoomCode(data?.roomCode);
+      const playerName = cleanName(data?.playerName);
       const player = await gameManager.runExclusive(roomCode, () =>
-        gameManager.joinRoom(socket.id, roomCode, data.playerName)
+        gameManager.joinRoom(socket.id, roomCode, playerName)
       );
       socket.join(roomCode);
 
@@ -258,9 +330,16 @@ io.on('connection', (socket) => {
   });
   
   socket.on('reconnect-player', async (playerId, roomCode) => {
+    // No join cap here: a player id can't be guessed, and a capped reconnect
+    // would sign a real player out of their game
     console.log(`Reconnection attempt - Player ID: ${playerId}, Room: ${roomCode}`);
-    
+    if (!isId(playerId) || typeof roomCode !== 'string') {
+      socket.emit('reconnect-failed', 'Game not found');
+      return;
+    }
+
     try {
+      roomCode = cleanRoomCode(roomCode);
       // Verify the player exists in the game
       const player = await gameManager.getPlayerById(playerId);
       if (!player) {
@@ -308,6 +387,17 @@ io.on('connection', (socket) => {
 
 const PORT = process.env.PORT || 3001;
 
+// Deletes games nobody has been at for a while, so the database stays small
+async function cleanUp() {
+  try {
+    const deleted = await gameManager.deleteOldGames();
+    if (deleted > 0) console.log(`Deleted ${deleted} old games`);
+  } catch (error) {
+    console.error('Could not delete old games:', error);
+  }
+  for (const limiter of [roomsByIp, roomsByEveryone, joinsByIp, eventsBySocket]) limiter.sweep();
+}
+
 // No browser is connected yet, so nobody should be shown as online
 gameManager
   .markEveryoneDisconnected()
@@ -315,5 +405,7 @@ gameManager
   .finally(() => {
     httpServer.listen(PORT, () => {
       console.log(`Server running on port ${PORT}`);
+      cleanUp();
+      setInterval(cleanUp, 60 * 60 * 1000).unref();
     });
   });
