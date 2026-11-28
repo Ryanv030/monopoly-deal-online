@@ -14,6 +14,7 @@ import {
   PendingActionType,
   ActionCard,
   ActionResponse,
+  FinishedAction,
 } from '../../../shared/types';
 import {
   PROPERTY_SET_SIZES,
@@ -58,7 +59,13 @@ const MAX_HAND_SIZE = 7;
 interface SavedPendingState {
   pendingActions: PendingAction[];
   doubleRentActive: boolean;
+  log?: string[];
 }
+
+/** How many log lines a game keeps. */
+const LOG_HISTORY = 300;
+/** How many finished actions a game remembers. */
+const FINISHED_KEPT = 30;
 
 /** A card on the table that is not protected by a complete set. */
 interface LooseCard {
@@ -79,6 +86,10 @@ export class GameEngine {
   private pendingActions: Map<string, PendingAction> = new Map();
   private doubleRentActive = false;
   private logBuffer: string[] = [];
+  private history: string[] = [];
+  private finished: FinishedAction[] = [];
+  // The card being played, so the actions it starts can name it
+  private playingCardId: string | null = null;
   private playerNames: Map<string, string> | null = null;
   private actionCounter = 0;
   // The pending state as last written to the database
@@ -94,7 +105,25 @@ export class GameEngine {
   // --------------------------------------------------------------------------
 
   storePendingAction(actionId: string, action: PendingAction) {
+    if (this.playingCardId && !action.cardId) action.cardId = this.playingCardId;
     this.pendingActions.set(actionId, action);
+  }
+
+  /** Removes a pending action and remembers how it ended. */
+  private finish(action: PendingAction, outcome: FinishedAction['outcome']) {
+    this.pendingActions.delete(action.actionId);
+    this.finished.push({
+      actionId: action.actionId,
+      cardId: action.cardId,
+      fromPlayerId: action.fromPlayerId,
+      targetPlayerId: action.targetPlayerId,
+      outcome,
+    });
+    if (this.finished.length > FINISHED_KEPT) this.finished.splice(0, this.finished.length - FINISHED_KEPT);
+  }
+
+  getFinishedActions(): FinishedAction[] {
+    return [...this.finished];
   }
 
   getPendingAction(actionId: string) {
@@ -126,6 +155,19 @@ export class GameEngine {
 
   private log(line: string) {
     this.logBuffer.push(line);
+    this.history.push(line);
+    if (this.history.length > LOG_HISTORY) this.history.splice(0, this.history.length - LOG_HISTORY);
+  }
+
+  /** The game so far, oldest line first. */
+  getLog(): string[] {
+    return [...this.history];
+  }
+
+  /** Marks the start of a player's turn in the log. */
+  async announceTurn(playerId: string) {
+    this.log(`— ${await this.nameOf(playerId)}'s turn —`);
+    await this.persist();
   }
 
   /**
@@ -143,6 +185,7 @@ export class GameEngine {
 
     this.pendingActions = new Map((saved.pendingActions || []).map(a => [a.actionId, a]));
     this.doubleRentActive = !!saved.doubleRentActive;
+    this.history = saved.log || [];
     this.savedState = this.serializeState();
   }
 
@@ -150,6 +193,7 @@ export class GameEngine {
     const state: SavedPendingState = {
       pendingActions: this.getPendingActions(),
       doubleRentActive: this.doubleRentActive,
+      log: this.history,
     };
     return JSON.stringify(state);
   }
@@ -294,6 +338,10 @@ export class GameEngine {
     if (card.type !== CardType.ACTION) return false;
     const actionType = (card as ActionCard).actionType;
     return actionType === ActionType.HOUSE || actionType === ActionType.HOTEL;
+  }
+
+  private isAction(card: AnyCard, actionType: ActionType) {
+    return card.type === CardType.ACTION && (card as ActionCard).actionType === actionType;
   }
 
   private isJustSayNo(card: AnyCard) {
@@ -515,6 +563,15 @@ export class GameEngine {
   // --------------------------------------------------------------------------
 
   async playCard(playerId: string, data: PlayCardData) {
+    this.playingCardId = data.cardId;
+    try {
+      return await this.playCardNow(playerId, data);
+    } finally {
+      this.playingCardId = null;
+    }
+  }
+
+  private async playCardNow(playerId: string, data: PlayCardData) {
     const game = await this.prisma.game.findUnique({
       where: { id: this.gameId },
     });
@@ -543,6 +600,27 @@ export class GameEngine {
     const name = await this.nameOf(playerId);
     let result: any = { playerId, card };
     let goesToDiscard = false;
+
+    // Double The Rent can ride along with a rent card: both are played at once
+    // and use two plays between them.
+    let doubleCard: AnyCard | undefined;
+    if (data.doubleRentCardId) {
+      if (card.type !== CardType.RENT || data.playAsMoney) {
+        throw new Error('Double The Rent can only go with a rent card');
+      }
+      doubleCard = hand.find(c => c.id === data.doubleRentCardId);
+      if (!doubleCard || !this.isAction(doubleCard, ActionType.DOUBLE_THE_RENT)) {
+        throw new Error('Double The Rent is not in your hand');
+      }
+      if (game.actionsLeft < 2) {
+        throw new Error('Double The Rent and a rent card need 2 plays');
+      }
+      if (this.doubleRentActive) {
+        throw new Error('Double The Rent is already in play');
+      }
+      this.log(`${name} played Double The Rent`);
+      this.doubleRentActive = true;
+    }
 
     switch (card.type) {
       case CardType.MONEY:
@@ -579,9 +657,14 @@ export class GameEngine {
           await this.playMoneyCard(playerId, card);
           this.log(`${name} banked ${this.describeCard(card)} as $${card.value}M`);
         } else {
-          result = card.type === CardType.RENT
-            ? await this.playRentCard(playerId, card, data)
-            : await this.playActionCard(playerId, card, data);
+          try {
+            result = card.type === CardType.RENT
+              ? await this.playRentCard(playerId, card, data)
+              : await this.playActionCard(playerId, card, data);
+          } catch (e) {
+            if (doubleCard) this.doubleRentActive = false;
+            throw e;
+          }
           // A house or hotel stays on the set it was built on
           goesToDiscard = !this.isBuilding(card);
         }
@@ -593,15 +676,22 @@ export class GameEngine {
     const handAfter = await this.getHand(playerId);
     const indexAfter = handAfter.findIndex(c => c.id === card.id);
     if (indexAfter !== -1) handAfter.splice(indexAfter, 1);
+    if (doubleCard) {
+      const doubleIndex = handAfter.findIndex(c => c.id === doubleCard.id);
+      if (doubleIndex !== -1) handAfter.splice(doubleIndex, 1);
+    }
     await this.saveHand(playerId, handAfter);
 
+    if (doubleCard) {
+      await this.addToDiscard(doubleCard);
+    }
     if (goesToDiscard) {
       await this.addToDiscard(card);
     }
 
     await this.prisma.game.update({
       where: { id: this.gameId },
-      data: { actionsLeft: game.actionsLeft - 1 },
+      data: { actionsLeft: game.actionsLeft - (doubleCard ? 2 : 1) },
     });
 
     await this.prisma.gameAction.create({
@@ -1028,7 +1118,7 @@ export class GameEngine {
       }
 
       if (isTarget) {
-        this.pendingActions.delete(actionId);
+        this.finish(action, 'blocked');
         this.log(`${action.cardName} was cancelled`);
         return { status: 'cancelled' as const, action };
       }
@@ -1043,7 +1133,7 @@ export class GameEngine {
     }
 
     // The player who started it lets the Just Say No stand
-    this.pendingActions.delete(actionId);
+    this.finish(action, 'blocked');
     this.log(`${action.cardName} was cancelled`);
     return { status: 'cancelled' as const, action };
   }
@@ -1052,22 +1142,23 @@ export class GameEngine {
   private async carryOut(action: PendingAction) {
     if (action.type === 'payment') {
       if ((await this.payableTotal(action.targetPlayerId)) === 0) {
-        this.pendingActions.delete(action.actionId);
+        this.finish(action, 'done');
         return { status: 'resolved' as const, action };
       }
       action.awaitingPlayerId = action.targetPlayerId;
       return { status: 'awaiting-payment' as const, action };
     }
 
-    this.pendingActions.delete(action.actionId);
     try {
       await this.executeSteal(action);
     } catch (error) {
       // The table changed while this was waiting (the card is gone, the set is
       // now complete, and so on), so there is nothing left to take.
+      this.finish(action, 'blocked');
       this.log(`${action.cardName} could not be completed`);
       return { status: 'cancelled' as const, action };
     }
+    this.finish(action, 'done');
     return { status: 'resolved' as const, action };
   }
 
@@ -1112,7 +1203,7 @@ export class GameEngine {
       action.amount ?? 0,
       paymentCardIds
     );
-    this.pendingActions.delete(actionId);
+    this.finish(action, 'done');
     await this.persist();
 
     return {
@@ -1139,14 +1230,14 @@ export class GameEngine {
 
     for (const action of waiting) {
       if (action.targetPlayerId !== playerId) {
-        this.pendingActions.delete(action.actionId);
+        this.finish(action, 'blocked');
         this.log(`${name} is away, so their ${action.cardName} stays cancelled`);
       } else if (action.type === 'payment') {
         const amount = action.amount ?? 0;
         const cardIds = await this.choosePayment(playerId, amount);
         this.log(`${name} is away, so their payment was made for them`);
         await this.resolvePayment(playerId, action.fromPlayerId, amount, cardIds);
-        this.pendingActions.delete(action.actionId);
+        this.finish(action, 'done');
       } else {
         this.log(`${name} is away, so ${action.cardName} goes ahead`);
         await this.carryOut(action);
@@ -1618,7 +1709,7 @@ export class GameEngine {
       },
     });
 
-    this.log(`${await this.nameOf(playerId)} discarded a card`);
+    this.log(`${await this.nameOf(playerId)} discarded ${this.describeCard(card)}`);
 
     return card;
   }
@@ -1678,6 +1769,7 @@ export class GameEngine {
     });
 
     this.log(logLine);
+    this.log(`— ${await this.nameOf(nextPlayer.id)}'s turn —`);
     await this.persist();
 
     return nextPlayer.id;
@@ -1715,8 +1807,8 @@ export class GameEngine {
 
         this.pendingActions.clear();
         this.doubleRentActive = false;
-        await this.persist();
         this.log(`${player.name ?? 'A player'} wins with 3 complete sets!`);
+        await this.persist();
 
         return player.id;
       }

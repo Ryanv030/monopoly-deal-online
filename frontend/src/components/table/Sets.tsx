@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
 import Card from '../Card';
+import CardBack from '../cards/CardBack';
 import type { AnyCard, Player, PropertySet } from '../../../../shared/types';
 import { CardType } from '../../../../shared/types';
 import { setCards } from './setCards';
@@ -131,8 +132,10 @@ export function Seat({
   const sets = player.propertySets.filter(s => s.properties.length > 0 || s.hasHouse || s.hasHotel);
   const full = sets.filter(s => s.isComplete).length;
   const away = !player.connected;
+  const bank = player.bankCards ?? [];
   return (
     <div className="rt-seat">
+      <HandBacks count={player.handCount} />
       <div className={`rt-chip ui-pane ${isTurn ? 'is-turn' : ''} ${away ? 'is-away' : ''}`}>
         <span className={`rt-avatar ${away ? 'is-away' : ''}`} aria-hidden="true">{player.name.charAt(0).toUpperCase()}</span>
         <span className="min-w-0">
@@ -143,6 +146,7 @@ export function Seat({
         </span>
         {deciding ? <span className="ui-badge">Deciding</span> : isTurn ? <span className="ui-badge">Turn</span> : null}
       </div>
+      <div className="rt-seat-table">
       <div className="rt-minisets">
         {sets.length === 0 && <span className="rt-noprops">No properties yet</span>}
         {sets.map(set => (
@@ -159,7 +163,59 @@ export function Seat({
           />
         ))}
       </div>
+      {bank.length > 0 && <MiniBank cards={bank} total={player.bankValue} />}
+      </div>
       {panel}
+    </div>
+  );
+}
+
+const BACK_SCALE = 0.36;
+const BACK_W = 96 * BACK_SCALE;
+
+/** An opponent's hand as card backs fanned above their name, one per card. */
+function HandBacks({ count }: { count: number }) {
+  if (count === 0) return null;
+  const mid = (count - 1) / 2;
+  const angle = count > 1 ? Math.min(7, 42 / (count - 1)) : 0;
+  const step = count > 1 ? Math.min(16, 130 / (count - 1)) : 0;
+  return (
+    <div className="rt-backs" aria-hidden="true">
+      {Array.from({ length: count }, (_, i) => {
+        const d = i - mid;
+        return (
+          <div
+            key={i}
+            className="rt-back"
+            style={{
+              left: `calc(50% + ${d * step - BACK_W / 2}px)`,
+              top: 2 * d * d * (angle / 7) ** 2,
+              transform: `rotate(${d * angle}deg)`,
+            }}
+          >
+            <div style={{ transform: `scale(${BACK_SCALE})`, transformOrigin: '0 0' }}>
+              <CardBack size="small" />
+            </div>
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
+/** An opponent's bank, face up as it is on a real table. */
+function MiniBank({ cards, total }: { cards: AnyCard[]; total: number }) {
+  const step = cards.length > 1 ? Math.min(14, 70 / (cards.length - 1)) : 0;
+  return (
+    <div className="rt-minibank" title={`Bank: ${cards.map(c => `$${c.value}M`).join(', ')}`}>
+      <span className="rt-minibank-head">Bank <b>${total}M</b></span>
+      <div className="rt-minibank-fan" style={{ width: 64 + step * (cards.length - 1) }}>
+        {cards.map((c, i) => (
+          <div key={c.id} style={{ left: i * step, zIndex: i }}>
+            <Card card={c} size="tiny" />
+          </div>
+        ))}
+      </div>
     </div>
   );
 }

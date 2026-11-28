@@ -227,7 +227,44 @@ export class GameManager {
     if (game.players.length < 2) {
       throw new Error('Need at least 2 players to start');
     }
-    
+
+    await this.dealNewGame(roomCode, game);
+  }
+
+  /**
+   * A finished game starts again in the same room, with the same players and
+   * a fresh deck. Anyone at the table can start it.
+   */
+  async playAgain(roomCode: string, socketId: string) {
+    const game = await this.prisma.game.findUnique({
+      where: { roomCode },
+      include: { players: { orderBy: { position: 'asc' } } },
+    });
+    if (!game) {
+      throw new Error('Game not found');
+    }
+    if (game.status !== 'COMPLETED') {
+      throw new Error('This game is still going');
+    }
+    const playerId = this.socketToPlayer.get(socketId);
+    if (!game.players.some(p => p.id === playerId)) {
+      throw new Error('You are not in this game');
+    }
+
+    // Clear the table from the last game
+    for (const player of game.players) {
+      await this.prisma.playerHand.update({ where: { playerId: player.id }, data: { cards: [] as any } });
+      await this.prisma.playerBank.update({ where: { playerId: player.id }, data: { cards: [] as any, total: 0 } });
+      await this.prisma.playerProperties.update({ where: { playerId: player.id }, data: { propertySets: [] as any } });
+    }
+    await this.prisma.gameState.deleteMany({ where: { gameId: game.id } });
+    await this.prisma.game.update({ where: { id: game.id }, data: { winnerId: null } });
+    this.gameEngines.delete(roomCode);
+
+    await this.dealNewGame(roomCode, game);
+  }
+
+  private async dealNewGame(roomCode: string, game: { id: string; players: { id: string }[] }) {
     // Create and shuffle deck
     const deck = createDeck();
     
@@ -245,8 +282,8 @@ export class GameManager {
       });
     }
     
-    // Set first player as current
-    const firstPlayer = game.players[0];
+    // Who goes first is drawn at random; play then goes round in seat order
+    const firstPlayer = game.players[Math.floor(Math.random() * game.players.length)];
     
     // Update game state
     await this.prisma.game.update({
@@ -272,6 +309,7 @@ export class GameManager {
     // Create game engine instance
     const engine = new GameEngine(game.id, this.prisma);
     this.gameEngines.set(roomCode, engine);
+    await engine.announceTurn(firstPlayer.id);
   }
   
   async drawCards(socketId: string): Promise<AnyCard[]> {
@@ -402,6 +440,7 @@ export class GameManager {
       isCurrentPlayer: p.id === game.currentPlayerId,
       handCount: (p.hand?.cards as unknown as AnyCard[])?.length || 0,
       bankValue: p.bank?.total || 0,
+      bankCards: (p.bank?.cards as unknown as AnyCard[]) || [],
       propertySets: (p.properties?.propertySets as unknown as PropertySet[]) || [],
       connected: p.connectionStatus === 'CONNECTED',
     }));
@@ -422,7 +461,9 @@ export class GameManager {
       drawPileCount: (game.gameState?.drawPile as unknown as AnyCard[])?.length || 0,
       discardPileTop: (game.gameState?.discardPile as unknown as AnyCard[])?.[0],
       pendingActions: engine?.getPendingActions() ?? [],
+      finishedActions: engine?.getFinishedActions() ?? [],
       doubleRentActive: engine?.isDoubleRentActive() ?? false,
+      log: engine?.getLog() ?? [],
       myHand: (player.hand?.cards as unknown as AnyCard[]) || [],
       myBank: (player.bank?.cards as unknown as AnyCard[]) || [],
       myProperties: (player.properties?.propertySets as unknown as PropertySet[]) || [],
@@ -543,6 +584,7 @@ export class GameManager {
       isCurrentPlayer: player.id === currentPlayerId,
       handCount: 0,
       bankValue: 0,
+      bankCards: [],
       propertySets: [],
       connected: player.connectionStatus === 'CONNECTED',
     };

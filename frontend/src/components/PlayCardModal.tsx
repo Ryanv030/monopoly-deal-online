@@ -19,6 +19,12 @@ interface PlayCardModalProps {
   opponents: Player[];
   myProperties: PropertySet[];
   doubleRentActive: boolean;
+  /** A Double The Rent in my hand, which can go with a rent card. */
+  doubleRentCard?: AnyCard | null;
+  /** Plays left this turn: Double The Rent with a rent card needs 2. */
+  playsLeft: number;
+  /** Opened from the Double The Rent card, so doubling starts ticked. */
+  startDoubled?: boolean;
   onConfirm: (data: Omit<PlayCardData, 'cardId'>) => void;
   onCancel: () => void;
   /** A confirm pane comes after this one, so the button says Next. */
@@ -37,10 +43,16 @@ export default function PlayCardModal({
   opponents,
   myProperties,
   doubleRentActive,
+  doubleRentCard,
+  playsLeft,
+  startDoubled = false,
   onConfirm,
   onCancel,
   confirmFollows = true,
 }: PlayCardModalProps) {
+  const canDouble = !!doubleRentCard && playsLeft >= 2 && !doubleRentActive;
+  const [double, setDouble] = useState(startDoubled && canDouble);
+  const doubled = doubleRentActive || (canDouble && double);
   const [targetPlayerId, setTargetPlayerId] = useState<string | null>(null);
   const [color, setColor] = useState<PropertyColor | null>(null);
   const [setId, setSetId] = useState<string | null>(null);
@@ -95,7 +107,13 @@ export default function PlayCardModal({
   const handleConfirm = () => {
     if (!canConfirm) return;
     if (mode === 'wildcard') onConfirm({ propertyColor: color! });
-    else if (mode === 'rent') onConfirm({ rentColor: color!, targetPlayerId: targetPlayerId || undefined });
+    else if (mode === 'rent') {
+      onConfirm({
+        rentColor: color!,
+        targetPlayerId: targetPlayerId || undefined,
+        doubleRentCardId: canDouble && double ? doubleRentCard!.id : undefined,
+      });
+    }
     else if (mode === 'debt-collector') onConfirm({ targetPlayerId: targetPlayerId! });
     else onConfirm({ propertySetId: setId! });
   };
@@ -174,17 +192,36 @@ export default function PlayCardModal({
 
             {mode === 'rent' && (
               <>
-                <p className="ui-label">{doubleRentActive ? 'Charge rent for (doubled)' : 'Charge rent for'}</p>
+                <p className="ui-label">{doubled ? 'Charge rent for (doubled)' : 'Charge rent for'}</p>
                 <div className="flex flex-wrap gap-2">
                   {[...rentByColor.entries()].map(([c, amount]) => (
                     <button key={c} type="button" className="ui-choice min-w-[9rem]" aria-pressed={color === c} onClick={() => setColor(c)}>
                       {swatch(c)}
                       {colorDisplayNames[c]}
-                      <span className="ml-auto tabular-nums">${doubleRentActive ? amount * 2 : amount}M</span>
+                      <span className="ml-auto tabular-nums">${doubled ? amount * 2 : amount}M</span>
                     </button>
                   ))}
                 </div>
                 {isWildRent && playerPicker('Who pays?')}
+                {canDouble && (
+                  <label className="ui-choice ui-double mt-3" data-on={double}>
+                    <input type="checkbox" checked={double} onChange={e => setDouble(e.target.checked)} />
+                    <span className="min-w-0">
+                      <span className="block">Double it with Double The Rent</span>
+                      <span className="block text-xs font-normal text-[var(--felt-light-11)]">
+                        Plays your Double The Rent card with this one. Uses 2 of your {playsLeft} plays.
+                      </span>
+                    </span>
+                  </label>
+                )}
+                {doubleRentCard && !canDouble && !doubleRentActive && (
+                  <p className="text-xs text-[var(--felt-light-11)] mt-3">
+                    You have Double The Rent, but it needs 2 plays left to go with this card. You have 1.
+                  </p>
+                )}
+                {doubleRentActive && (
+                  <p className="text-xs text-[var(--felt-light-11)] mt-3">Double The Rent is already in play, so this rent is doubled.</p>
+                )}
               </>
             )}
 

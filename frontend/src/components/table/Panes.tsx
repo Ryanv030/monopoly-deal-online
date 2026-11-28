@@ -1,21 +1,57 @@
+import { useEffect, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import type { TurnPlay } from '../../store/gameStore';
 
-const LOG_LINES_SHOWN = 6;
+const TURN_LINE = /^— (.+)'s turn —$/;
 
-export function GameLog({ log }: { log: string[] }) {
-  const shown = log.slice(-LOG_LINES_SHOWN);
+/** A log line with the player names in it picked out. */
+function LogLine({ line, names }: { line: string; names: string[] }) {
+  if (names.length === 0) return <>{line}</>;
+  const parts: ReactNode[] = [];
+  const pattern = new RegExp(`(${names.map(n => n.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|')})`, 'g');
+  line.split(pattern).forEach((part, i) => {
+    parts.push(names.includes(part) ? <b key={i}>{part}</b> : part);
+  });
+  return <>{parts}</>;
+}
+
+/**
+ * The whole game so far, newest at the bottom. It follows new lines unless
+ * the player has scrolled up to read back. It can be opened out to read more.
+ */
+export function GameLog({ log, names }: { log: string[]; names: string[] }) {
+  const [open, setOpen] = useState(false);
+  const list = useRef<HTMLOListElement>(null);
+  const atBottom = useRef(true);
+
+  useEffect(() => {
+    const el = list.current;
+    if (el && atBottom.current) el.scrollTop = el.scrollHeight;
+  }, [log.length, open]);
+
+  const onScroll = () => {
+    const el = list.current;
+    if (el) atBottom.current = el.scrollHeight - el.scrollTop - el.clientHeight < 24;
+  };
+
   return (
-    <section className="rt-log ui-pane" aria-label="Game log">
-      <p className="ui-eyebrow">Game log</p>
-      {shown.length === 0 ? (
-        <ul><li>Nothing yet</li></ul>
+    <section className={`rt-log ui-pane ${open ? 'is-open' : ''}`} aria-label="Game log">
+      <div className="rt-log-head">
+        <p className="ui-eyebrow">Game log</p>
+        <button type="button" className="rt-log-toggle" onClick={() => setOpen(o => !o)} aria-expanded={open}>
+          {open ? 'Smaller' : 'Bigger'}
+        </button>
+      </div>
+      {log.length === 0 ? (
+        <ol><li>Nothing yet</li></ol>
       ) : (
-        <ul aria-live="polite">
-          {shown.map((line, i) => (
-            <li key={`${log.length - shown.length + i}-${line}`} className={i === shown.length - 1 ? 'last' : ''}>{line}</li>
-          ))}
-        </ul>
+        <ol ref={list} onScroll={onScroll} aria-live="polite">
+          {log.map((line, i) => {
+            const turn = TURN_LINE.exec(line);
+            if (turn) return <li key={i} className="turn"><span>{turn[1]}'s turn</span></li>;
+            return <li key={i} className={i === log.length - 1 ? 'last' : ''}><LogLine line={line} names={names} /></li>;
+          })}
+        </ol>
       )}
     </section>
   );

@@ -326,6 +326,49 @@ describe('Rent', () => {
     expect(ids(db.gameState.discardPile)).toEqual(['rent-1', 'double']);
   });
 
+  it('plays Double The Rent together with the rent card, using two plays', async () => {
+    const { db, engine } = createGame({
+      hands: {
+        p1: [
+          action(ActionType.DOUBLE_THE_RENT, 'double', 1),
+          rent('rent-1', [PropertyColor.GREEN, PropertyColor.BLUE]),
+          money(1, 'm1'),
+        ],
+      },
+      sets: { p1: [set(PropertyColor.BLUE, [prop(PropertyColor.BLUE, 'b1')])] },
+      banks: { p2: [money(10, 'm10')], p3: [money(10, 'm10b')] },
+    });
+
+    const result = await engine.playCard('p1', { cardId: 'rent-1', rentColor: PropertyColor.BLUE, doubleRentCardId: 'double' });
+
+    expect(result.actionRequests.map((r: { amount: number }) => r.amount)).toEqual([6, 6]);
+    expect(engine.isDoubleRentActive()).toBe(false);
+    expect(db.game.actionsLeft).toBe(1);
+    expect(ids(db.hands.p1)).toEqual(['m1']);
+    expect(ids(db.gameState.discardPile)).toEqual(['rent-1', 'double']);
+    expect(engine.getLog().slice(-2)).toEqual(['P1 played Double The Rent', 'P1 charged everyone $6M Blue rent (doubled)']);
+  });
+
+  it('refuses Double The Rent with the rent card when only one play is left', async () => {
+    const { db, engine } = createGame({
+      hands: {
+        p1: [
+          action(ActionType.DOUBLE_THE_RENT, 'double', 1),
+          rent('rent-1', [PropertyColor.GREEN, PropertyColor.BLUE]),
+        ],
+      },
+      sets: { p1: [set(PropertyColor.BLUE, [prop(PropertyColor.BLUE, 'b1')])] },
+      banks: { p2: [money(10, 'm10')] },
+    });
+    db.game.actionsLeft = 1;
+
+    await expect(
+      engine.playCard('p1', { cardId: 'rent-1', rentColor: PropertyColor.BLUE, doubleRentCardId: 'double' })
+    ).rejects.toThrow('need 2 plays');
+    expect(ids(db.hands.p1)).toEqual(['double', 'rent-1']);
+    expect(engine.isDoubleRentActive()).toBe(false);
+  });
+
   it('drops an unused Double The Rent at the end of the turn', async () => {
     const { db, engine } = createGame({
       hands: {
@@ -458,6 +501,10 @@ describe('Steals and Just Say No', () => {
     expect(engine.getPendingActions()).toHaveLength(0);
     // Sly Deal still cost p1 a play
     expect(db.game.actionsLeft).toBe(2);
+    // p1 is told it was blocked, by the card that started it
+    expect(engine.getFinishedActions()).toEqual([
+      { actionId, cardId: 'sly', fromPlayerId: 'p1', targetPlayerId: 'p2', outcome: 'blocked' },
+    ]);
   });
 
   it('lets the attacker answer with their own Just Say No', async () => {
@@ -482,6 +529,7 @@ describe('Steals and Just Say No', () => {
     expect(db.hands.p1).toHaveLength(0);
     // Just Say No does not use up plays
     expect(db.game.actionsLeft).toBe(2);
+    expect(engine.getFinishedActions().map(f => [f.cardId, f.outcome])).toEqual([['sly', 'done']]);
   });
 
   it('lets the attacker leave a Just Say No unanswered', async () => {

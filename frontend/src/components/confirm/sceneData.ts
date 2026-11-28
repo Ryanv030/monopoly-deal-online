@@ -14,9 +14,9 @@ export type Scene =
   | { kind: 'fd'; action: AnyCard; mine: TableCard; theirs: TableCard; theirName: string }
   | { kind: 'db'; action: AnyCard; cards: TableCard[]; setColor: PropertyColor; fromName: string }
   | { kind: 'dc'; action: AnyCard; toName: string; amount: number }
-  | { kind: 'rent'; action: AnyCard; payers: string[]; amount: number; color: PropertyColor; doubled: boolean }
+  | { kind: 'rent'; action: AnyCard; payers: string[]; amount: number; color: PropertyColor; doubled: boolean; plays?: number }
   | { kind: 'bday'; action: AnyCard; payers: string[]; amount: number }
-  | { kind: 'jsn'; action: AnyCard; incoming: AnyCard; fromName: string; title: string; body: string; after: string };
+  | { kind: 'jsn'; action: AnyCard; incoming: AnyCard; fromName: string; title: string; body: string; after: string; blocked?: boolean };
 
 export const sceneRole = (s: Scene) =>
   s.kind === 'jsn' ? 'defend' : s.kind === 'dc' || s.kind === 'rent' || s.kind === 'bday' ? 'charge' : 'steal';
@@ -47,7 +47,7 @@ export function sceneCopy(scene: Scene, playsLeft: number) {
         body: `You take ${name} from ${from}'s ${colorDisplayNames[scene.setColor].toLowerCase()} set. ${uses} ${from} can still say no.`,
         button: 'Play Sly Deal',
         c2: ['Swiping…', `${cap(name)} is making a run for it.`],
-        c3: ['Sent!', `${cap(name)} is on its way to you. ${from} has a moment to answer with Just Say No.`],
+        c3: ['Done!', `${cap(name)} is yours now.`],
       };
     }
     case 'fd': {
@@ -59,7 +59,7 @@ export function sceneCopy(scene: Scene, playsLeft: number) {
         body: `You swap your ${mine} for ${who}'s ${theirs}. ${uses} ${who} can still say no.`,
         button: 'Play Forced Deal',
         c2: ['Swapping…', 'The two cards are trading places.'],
-        c3: ['Sent!', `${cap(theirs)} is on its way to you and ${mine} to ${who}. ${who} has a moment to answer with Just Say No.`],
+        c3: ['Done!', `${cap(theirs)} is yours now, and ${mine} went to ${who}.`],
       };
     }
     case 'db': {
@@ -70,7 +70,7 @@ export function sceneCopy(scene: Scene, playsLeft: number) {
         body: `You take ${scene.fromName}'s full ${color} set: ${names}. ${uses} ${scene.fromName} can still say no.`,
         button: 'Play Deal Breaker',
         c2: ['Breaking the deal…', `${scene.fromName}'s whole ${color} set is getting sucked your way.`],
-        c3: ['Sent!', `The ${color} set is on its way to you. ${scene.fromName} has a moment to answer with Just Say No.`],
+        c3: ['Done!', `The ${color} set is yours now.`],
       };
     }
     case 'dc':
@@ -79,20 +79,21 @@ export function sceneCopy(scene: Scene, playsLeft: number) {
         body: `${scene.toName} pays you $${scene.amount}M. ${uses} ${scene.toName} can still say no.`,
         button: 'Play Debt Collector',
         c2: ['Billing…', `The bill is flying over to ${scene.toName}.`],
-        c3: ['Sent!', `${scene.toName} owes you $${scene.amount}M and picks how to pay. ${scene.toName} has a moment to answer with Just Say No.`],
+        c3: ['Paid!', `${scene.toName} paid up. It's in your bank.`],
       };
     case 'rent': {
       const color = colorDisplayNames[scene.color].toLowerCase();
+      const usesRent = scene.plays === 2
+        ? playsLeft > 2 ? `Uses 2 of your ${playsLeft} plays, with Double The Rent.` : 'Uses your last 2 plays, with Double The Rent.'
+        : uses;
       const many = scene.payers.length > 1;
       const who = many ? 'Everyone' : scene.payers[0];
       return {
         title: `Charge ${color} rent?`,
-        body: `${who} pays you $${scene.amount}M for your ${color} set${scene.doubled ? ', doubled' : ''}. ${uses} ${many ? 'Each player' : who} can still say no.`,
+        body: `${who} pays you $${scene.amount}M for your ${color} set${scene.doubled ? ', doubled' : ''}. ${usesRent} ${many ? 'Each player' : who} can still say no.`,
         button: 'Charge rent',
         c2: ['Collecting…', many ? 'A bill is bouncing off to every player.' : `A bill is bouncing over to ${who}.`],
-        c3: ['Sent!', many
-          ? `${nameList(scene.payers)} each owe you $${scene.amount}M. Each has a moment to answer with Just Say No.`
-          : `${who} owes you $${scene.amount}M. ${who} has a moment to answer with Just Say No.`],
+        c3: ['Collected!', many ? 'Everyone has answered. What they paid is in your bank.' : `${who} paid up. It's in your bank.`],
       };
     }
     case 'bday': {
@@ -102,9 +103,7 @@ export function sceneCopy(scene: Scene, playsLeft: number) {
         body: `${many ? 'Everyone pays' : `${scene.payers[0]} pays`} you $${scene.amount}M. ${uses} ${many ? 'Each player' : scene.payers[0]} can still say no.`,
         button: "Play It's My Birthday",
         c2: ['Party time…', many ? 'A balloon is floating off to every player.' : `A balloon is floating over to ${scene.payers[0]}.`],
-        c3: ['Sent!', many
-          ? `${nameList(scene.payers)} each owe you $${scene.amount}M. Each has a moment to answer with Just Say No.`
-          : `${scene.payers[0]} owes you $${scene.amount}M. They have a moment to answer with Just Say No.`],
+        c3: ['Collected!', many ? 'Everyone has answered. What they paid is in your bank.' : `${scene.payers[0]} paid up. It's in your bank.`],
       };
     }
     case 'jsn':
@@ -112,8 +111,8 @@ export function sceneCopy(scene: Scene, playsLeft: number) {
         title: scene.title,
         body: scene.body,
         button: 'Just Say No',
-        c2: ['Nope…', `It's going straight back to ${scene.fromName}.`],
-        c3: ['Blocked!', scene.after],
+        c2: scene.blocked ? ['Blocked…', 'They played Just Say No.'] : ['Nope…', `It's going straight back to ${scene.fromName}.`],
+        c3: [scene.blocked ? 'They said no' : 'Blocked!', scene.after],
       };
   }
 }

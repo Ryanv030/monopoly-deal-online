@@ -23,6 +23,9 @@
 }
 .cf.skip { --o: 0.95; }
 .cf.skip .cf-c1 { display: none; }
+.cf.wait .cf-c1 { display: none; }
+.cf-wait h3 { display: flex; align-items: center; gap: 10px; }
+.cf-wait .rt-dot { width: 10px; height: 10px; border-radius: 50%; background: var(--brass-light-9); flex-shrink: 0; animation: rt-blink 1.2s ease-in-out infinite; }
 
 /* stage tints per action role (light families: the panes are always light) */
 .cf.steal  { --bg: var(--violet-light-3); --dot: var(--violet-light-5); --limb: var(--violet-light-11); --shoe: var(--violet-light-12); --puff: var(--violet-light-5); --ink: var(--violet-light-11); --star: var(--violet-light-9); }

@@ -23,13 +23,15 @@ import MyTable from '../components/table/MyTable';
 import { GameLog, ThisTurn } from '../components/table/Panes';
 import type { PlayStatus } from '../components/table/Panes';
 import { playModeFor } from '../utils/playChoice';
-import { cardForAction, findOnTable, playLabel } from '../utils/playLabel';
+import { applyHandOrder, loadHandOrder, moveInHand, saveHandOrder } from '../utils/handOrder';
+import { ACTION_NAMES, cardForAction, findOnTable, playLabel } from '../utils/playLabel';
 import { canDropOnAction, canDropOnDiscard } from '../dnd/dropValidation';
 import { colorDisplayNames, setVar } from '../utils/colors';
 import { ActionType, CardType } from '../../../shared/types';
 import type {
   ActionCard,
   AnyCard,
+  FinishedAction,
   PendingAction,
   PlayCardData,
   PropertySet,
@@ -49,6 +51,20 @@ interface Pick {
   theirs?: { playerId: string; tc: TableCard; setId: string };
 }
 
+/**
+ * What a confirm pane waits on before its scene plays: my card going out and
+ * every answer to it coming back, or the answer to my Just Say No.
+ */
+type Watch =
+  | { kind: 'play'; cardId: string; cardName: string; seen: string[] }
+  | { kind: 'jsn'; actionId: string; count: number; asTarget: boolean; cardName: string; seen: string[] };
+
+type WatchState =
+  | { s: 'waiting'; title: string; body: string }
+  | { s: 'go' }
+  | { s: 'blocked'; by: string; what: string; after: string }
+  | { s: 'close' };
+
 /** A confirm pane: asking, or already playing its scene. */
 interface Confirming {
   scene: Scene;
@@ -57,7 +73,13 @@ interface Confirming {
   data?: Omit<PlayCardData, 'cardId'>;
   hideSkip?: boolean;
   backLabel?: string;
+  watch?: Watch;
+  /** The play has gone to the server. */
+  sent?: boolean;
 }
+
+/** Why Double The Rent can't be played right now, or the rent cards it could go with. */
+type DoubleRentHelp = { reason: string } | { rents: AnyCard[] };
 
 /** The 1440 x 900 table, scaled to fit the window. */
 function useStageScale() {
@@ -73,6 +95,9 @@ function useStageScale() {
 
 const isAction = (card: AnyCard, type: ActionType) =>
   card.type === CardType.ACTION && (card as ActionCard).actionType === type;
+
+const actionName = (card: AnyCard) =>
+  card.type === CardType.ACTION ? ACTION_NAMES[(card as ActionCard).actionType] : 'Rent';
 
 const tableCard = (card: AnyCard, set: PropertySet): TableCard => ({
   card,
@@ -103,10 +128,16 @@ export default function GamePage() {
     flipWildcard,
     skipPlayer,
     leaveGame,
+    playAgain,
+    clearError,
   } = useGameStore();
   const scale = useStageScale();
 
   const [choiceCard, setChoiceCard] = useState<AnyCard | null>(null);
+  // The rent pane was opened from Double The Rent, so doubling starts ticked
+  const [startDoubled, setStartDoubled] = useState(false);
+  const [doubleHelp, setDoubleHelp] = useState<DoubleRentHelp | null>(null);
+  const [handOrder, setHandOrder] = useState<string[]>(() => loadHandOrder(roomCode));
   const [pick, setPick] = useState<Pick | null>(null);
   const [confirming, setConfirming] = useState<Confirming | null>(null);
   const [openSet, setOpenSet] = useState<{ ownerId: string; setId: string } | null>(null);
@@ -127,6 +158,13 @@ export default function GamePage() {
   const drawn = !!gameState?.cardsDrawnThisTurn;
   const actionsLeft = gameState?.actionsLeft ?? 0;
   const hand = useMemo(() => gameState?.myHand ?? [], [gameState?.myHand]);
+  const shownHand = useMemo(() => applyHandOrder(hand, handOrder), [hand, handOrder]);
+  const finished = useMemo<FinishedAction[]>(() => gameState?.finishedActions ?? [], [gameState?.finishedActions]);
+  const moveHandCard = useCallback((cardId: string, toCardId: string) => {
+    const ids = moveInHand(shownHand, cardId, toCardId);
+    setHandOrder(ids);
+    saveHandOrder(roomCode, ids);
+  }, [shownHand, roomCode]);
   const mySets = useMemo(() => gameState?.myProperties ?? [], [gameState?.myProperties]);
   const opponents = players.filter(p => p.id !== me);
 
@@ -204,40 +242,61 @@ export default function GamePage() {
   const send = useCallback((card: AnyCard, data: Omit<PlayCardData, 'cardId'> = {}) => {
     if (!gameState) return;
     if (card.type === CardType.ACTION || card.type === CardType.RENT) lastActionCard.current = data.playAsMoney ? null : card.id;
-    const label = playLabel(card, data, { players: gameState.players, mySets: gameState.myProperties, doubleRent: gameState.doubleRentActive });
-    playCard({ cardId: card.id, ...data }, label);
-  }, [gameState, playCard]);
+    const doubleRent = gameState.doubleRentActive || !!data.doubleRentCardId;
+    const label = playLabel(card, data, { players: gameState.players, mySets: gameState.myProperties, doubleRent });
+    const doubleCard = data.doubleRentCardId ? gameState.myHand.find(c => c.id === data.doubleRentCardId) : undefined;
+    const extra = doubleCard ? { cardId: doubleCard.id, card: doubleCard, title: 'Double The Rent', sub: 'with your rent card' } : undefined;
+    clearError();
+    playCard({ cardId: card.id, ...data }, { ...label, extra });
+  }, [gameState, playCard, clearError]);
+
+  const finishedIds = () => finished.map(f => f.actionId);
 
   /** Confirm, then play: or play at once with the scene, if the player turned the question off. */
-  const confirmThenPlay = useCallback((card: AnyCard, data: Omit<PlayCardData, 'cardId'>, scene: Scene) => {
+  const confirmThenPlay = (card: AnyCard, data: Omit<PlayCardData, 'cardId'>, scene: Scene) => {
+    const watch: Watch = { kind: 'play', cardId: card.id, cardName: actionName(card), seen: finishedIds() };
     if (confirmSkipped()) {
       send(card, data);
       setPick(null);
-      setConfirming({ scene, mode: 'play' });
+      setConfirming({ scene, mode: 'play', watch, sent: true });
     } else {
-      setConfirming({ scene, mode: 'ask', card, data });
+      setConfirming({ scene, mode: 'ask', card, data, watch });
     }
     setOpenSet(null);
-  }, [send]);
+  };
 
   const otherNames = opponents.map(o => o.name);
 
-  const requestPlay = useCallback((card: AnyCard) => {
+  const requestPlay = (card: AnyCard) => {
     if (!canPlay) return;
     if (isAction(card, ActionType.JUST_SAY_NO)) return;
     const mode = playModeFor(card);
     selectCard(null);
-    if (mode === 'sly-deal' || mode === 'force-deal' || mode === 'deal-breaker') {
+    if (isAction(card, ActionType.DOUBLE_THE_RENT)) {
+      // Double The Rent always goes out with a rent card, in one go
+      const rents = hand.filter(c => c.type === CardType.RENT);
+      if (rents.length === 0) {
+        setDoubleHelp({ reason: 'Double The Rent doubles a rent card, and you have no rent card in your hand. You can bank it as $1M instead.' });
+      } else if (actionsLeft < 2) {
+        setDoubleHelp({ reason: 'Double The Rent and a rent card are played together and use 2 plays. You have 1 play left. You can bank it as $1M instead.' });
+      } else if (rents.length === 1) {
+        setStartDoubled(true);
+        setChoiceCard(rents[0]);
+      } else {
+        setDoubleHelp({ rents });
+      }
+    } else if (mode === 'sly-deal' || mode === 'force-deal' || mode === 'deal-breaker') {
       setPick({ card, mode });
       setOpenSet(null);
     } else if (mode) {
+      setStartDoubled(false);
       setChoiceCard(card);
     } else if (isAction(card, ActionType.ITS_MY_BIRTHDAY)) {
       confirmThenPlay(card, {}, { kind: 'bday', action: card, payers: otherNames, amount: 2 });
     } else {
       send(card);
     }
-  }, [canPlay, selectCard, confirmThenPlay, otherNames, send]);
+  };
 
   const bankCard = useCallback((card: AnyCard) => {
     if (!canPlay) return;
@@ -252,7 +311,7 @@ export default function GamePage() {
     const mode = playModeFor(card);
     if (mode === 'rent' && data.rentColor) {
       const best = mySets.filter(s => s.color === data.rentColor).reduce((m, s) => Math.max(m, s.rentValue), 0);
-      const doubled = gameState.doubleRentActive;
+      const doubled = gameState.doubleRentActive || !!data.doubleRentCardId;
       confirmThenPlay(card, data, {
         kind: 'rent',
         action: card,
@@ -260,6 +319,7 @@ export default function GamePage() {
         amount: best * (doubled ? 2 : 1),
         color: data.rentColor,
         doubled,
+        plays: data.doubleRentCardId ? 2 : 1,
       });
     } else if (mode === 'debt-collector' && data.targetPlayerId) {
       confirmThenPlay(card, data, { kind: 'dc', action: card, toName: nameOf(data.targetPlayerId), amount: 5 });
@@ -383,13 +443,15 @@ export default function GamePage() {
     const other = nameOf(iAmTarget ? action.fromPlayerId : action.targetPlayerId);
     const lost = iAmTarget ? findOnTable(mySets, action.targetCardId) : null;
     const after = !iAmTarget
-      ? `Your ${action.cardName} goes ahead unless ${other} has another Just Say No.`
+      ? `Your ${action.cardName} goes ahead.`
       : action.type === 'payment'
-        ? `You don't pay. ${other} has a moment to answer with their own Just Say No.`
-        : `${lost && lost.card.type === CardType.PROPERTY ? lost.card.name : action.type === 'deal-breaker' ? 'Your set' : 'Your card'} stays with you. ${other} has a moment to answer with their own Just Say No.`;
+        ? `You don't pay ${other}.`
+        : `${lost && lost.card.type === CardType.PROPERTY ? lost.card.name : action.type === 'deal-breaker' ? 'Your set' : 'Your card'} stays with you.`;
     setConfirming({
       mode: 'play',
       hideSkip: true,
+      sent: true,
+      watch: { kind: 'jsn', actionId: action.actionId, count: action.justSayNoCount, asTarget: iAmTarget, cardName: action.cardName, seen: finishedIds() },
       scene: {
         kind: 'jsn',
         action: myJustSayNo,
@@ -424,6 +486,102 @@ export default function GamePage() {
     const o = outcomes[play.cardId];
     return o && o.blocked > 0 && o.done === 0 ? { kind: 'blocked' } : { kind: 'done' };
   };
+
+  // --- holding a scene until what it shows has really happened ---
+  const watchState = ((): WatchState | null => {
+    const w = confirming?.watch;
+    if (!w) return null;
+    const fresh = finished.filter(f => !w.seen.includes(f.actionId));
+    if (w.kind === 'play') {
+      if (hand.some(c => c.id === w.cardId)) return { s: 'waiting', title: 'Sending…', body: '' };
+      const linked = pending.filter(a => a.cardId === w.cardId);
+      // They said no and I can answer: the Just Say No prompt takes over
+      if (linked.some(a => a.awaitingPlayerId === me)) return { s: 'close' };
+      if (linked.length > 0) {
+        const names = nameList([...new Set(linked.map(a => nameOf(a.awaitingPlayerId)))]);
+        const pay = linked.every(a => a.type === 'payment' && a.justSayNoCount === 0);
+        return {
+          s: 'waiting',
+          title: pay ? `Waiting for ${names} to pay` : `Waiting for ${names} to answer`,
+          body: pay
+            ? 'They pick how to pay, or play Just Say No. This plays out once they do.'
+            : 'They can let it happen, or play Just Say No. This plays out once they answer.',
+        };
+      }
+      const ended = fresh.filter(f => f.cardId === w.cardId);
+      if (ended.length > 0 && ended.every(f => f.outcome === 'blocked')) {
+        const by = nameList([...new Set(ended.map(f => nameOf(f.targetPlayerId)))]);
+        return { s: 'blocked', by, what: w.cardName, after: `${by} said no. Your ${w.cardName} is cancelled, and it still used the play.` };
+      }
+      return { s: 'go' };
+    }
+    const action = pending.find(a => a.actionId === w.actionId);
+    if (action) {
+      if (action.justSayNoCount === w.count) return { s: 'waiting', title: 'Sending…', body: '' };
+      if (action.awaitingPlayerId === me) return { s: 'close' };
+      const who = nameOf(action.awaitingPlayerId);
+      const mustPay = !w.asTarget && action.type === 'payment' && action.awaitingPlayerId === action.targetPlayerId;
+      return {
+        s: 'waiting',
+        title: `Waiting for ${who}`,
+        body: mustPay
+          ? `${who} pays, or answers with another Just Say No.`
+          : `${who} can let your Just Say No stand, or answer with one of their own.`,
+      };
+    }
+    const ended = fresh.find(f => f.actionId === w.actionId);
+    if (!ended) return { s: 'go' };
+    const stood = w.asTarget ? ended.outcome === 'blocked' : ended.outcome === 'done';
+    if (stood) return { s: 'go' };
+    const by = nameOf(w.asTarget ? ended.fromPlayerId : ended.targetPlayerId);
+    return {
+      s: 'blocked',
+      by,
+      what: 'Just Say No',
+      after: w.asTarget
+        ? `${by} answered with a Just Say No of their own, so ${w.cardName} goes ahead.`
+        : `${by} answered with another Just Say No, so your ${w.cardName} is cancelled.`,
+    };
+  })();
+
+  useEffect(() => {
+    if (!watchState || !confirming?.sent) return;
+    if (watchState.s === 'close') {
+      setConfirming(null);
+    } else if (watchState.s === 'blocked') {
+      const myCard = confirming.card ?? confirming.scene.action;
+      setConfirming({
+        mode: 'play',
+        hideSkip: true,
+        scene: {
+          kind: 'jsn',
+          action: cardForAction('Just Say No'),
+          incoming: myCard,
+          fromName: 'you',
+          title: '',
+          body: '',
+          after: watchState.after,
+          blocked: true,
+        },
+      });
+    }
+  }, [watchState, confirming]);
+
+  // The server turned the play down: nothing to wait for
+  useEffect(() => {
+    if (lastError && confirming?.watch && confirming.sent) setConfirming(null);
+  }, [lastError, confirming]);
+
+  // A new game in the same room: forget the last one's turn
+  const winnerId = gameState?.winnerId ?? null;
+  useEffect(() => {
+    if (winnerId) return;
+    setOutcomes({});
+    setConfirming(null);
+    setPick(null);
+    setChoiceCard(null);
+    setDoubleHelp(null);
+  }, [winnerId]);
 
   if (!gameState) {
     return (
@@ -651,16 +809,16 @@ export default function GamePage() {
           />
 
           <ArcHand
-            hand={hand}
+            hand={shownHand}
             selectedId={canPlay ? selectedCard?.id ?? null : null}
-            draggable={canPlay}
             locked={handLocked}
             clickable={isMyTurn && !gameOver}
             discarding={mustDiscard}
             onCardClick={handClick}
+            onMove={moveHandCard}
           />
 
-          <GameLog log={log} />
+          <GameLog log={gameState.log?.length ? gameState.log : log} names={players.map(p => p.name)} />
           {isMyTurn && drawn && !gameOver && <ThisTurn plays={plays} statusOf={statusOf} />}
           {controls}
         </div>
@@ -673,6 +831,9 @@ export default function GamePage() {
           opponents={opponents}
           myProperties={mySets}
           doubleRentActive={gameState.doubleRentActive}
+          doubleRentCard={choiceCard.type === CardType.RENT ? hand.find(c => isAction(c, ActionType.DOUBLE_THE_RENT)) : null}
+          playsLeft={actionsLeft}
+          startDoubled={startDoubled}
           confirmFollows={!confirmSkipped()}
           onConfirm={handleChoice}
           onCancel={() => setChoiceCard(null)}
@@ -718,18 +879,59 @@ export default function GamePage() {
 
       {confirming && (
         <ConfirmPane
-          key={confirming.scene.kind + (confirming.card?.id ?? '')}
+          key={confirming.scene.kind + (confirming.card?.id ?? '') + (confirming.watch ? '' : '-done')}
           scene={confirming.scene}
           playsLeft={actionsLeft}
           mode={confirming.mode}
           hideSkip={confirming.hideSkip}
+          ready={!watchState || watchState.s === 'go'}
+          waiting={watchState?.s === 'waiting' ? { title: watchState.title, body: watchState.body } : undefined}
           onConfirm={() => {
             if (confirming.card) send(confirming.card, confirming.data);
+            setConfirming(c => (c ? { ...c, sent: true } : c));
             setPick(null);
           }}
           onBack={() => setConfirming(null)}
           onDone={() => setConfirming(null)}
         />
+      )}
+
+      {doubleHelp && !myPrompt && !gameOver && (
+        <div className="ui-backdrop" onClick={() => setDoubleHelp(null)}>
+          <div role="dialog" aria-modal="true" aria-labelledby="double-title" className="ui-dialog ui-pane max-w-xl" onClick={e => e.stopPropagation()}>
+            <p className="ui-eyebrow">Double The Rent</p>
+            {'reason' in doubleHelp ? (
+              <>
+                <h3 id="double-title">Not right now</h3>
+                <p>{doubleHelp.reason}</p>
+              </>
+            ) : (
+              <>
+                <h3 id="double-title">Which rent card does it go with?</h3>
+                <p>Both cards are played together and use 2 of your {actionsLeft} plays. The rent is doubled.</p>
+                <div className="flex flex-wrap gap-3 mt-3">
+                  {doubleHelp.rents.map(r => (
+                    <Card
+                      key={r.id}
+                      card={r}
+                      size="small"
+                      onClick={() => {
+                        setDoubleHelp(null);
+                        setStartDoubled(true);
+                        setChoiceCard(r);
+                      }}
+                    />
+                  ))}
+                </div>
+              </>
+            )}
+            <div className="ui-dialog-foot">
+              <button type="button" className="ui-btn ui-btn-secondary" onClick={() => setDoubleHelp(null)}>
+                {'reason' in doubleHelp ? 'OK' : 'Cancel'}
+              </button>
+            </div>
+          </div>
+        </div>
       )}
 
       {gameOver && (
@@ -747,8 +949,10 @@ export default function GamePage() {
               </div>
             )}
             <p>3 full property sets.</p>
+            <p className="text-sm">Play again deals a new game to this table.</p>
             <div className="ui-dialog-foot !justify-center">
-              <button type="button" onClick={handleLeave} className="ui-btn ui-btn-primary">Back to start</button>
+              <button type="button" onClick={handleLeave} className="ui-btn ui-btn-secondary">Leave table</button>
+              <button type="button" onClick={playAgain} className="ui-btn ui-btn-primary">Play again</button>
             </div>
           </div>
         </div>

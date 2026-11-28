@@ -107,6 +107,7 @@ export interface Player {
   isCurrentPlayer: boolean;
   handCount: number;
   bankValue: number;
+  bankCards: AnyCard[];      // A bank is face up on the table, so everyone can see it
   propertySets: PropertySet[];
   connected: boolean;
 }
@@ -127,6 +128,10 @@ export interface GameState {
   pendingActions: PendingAction[];
   // True after Double The Rent is played and before the rent card it applies to
   doubleRentActive: boolean;
+  // The game so far in plain words, oldest first. "— Name's turn —" lines start each turn.
+  log: string[];
+  // The most recent actions to end, newest last
+  finishedActions: FinishedAction[];
 }
 
 export interface PlayerGameView extends GameState {
@@ -155,6 +160,7 @@ export interface PlayCardData {
   playAsMoney?: boolean;      // For action cards: bank as money instead of playing
   myCardId?: string;          // For Force Deal: the property you give up
   propertyColor?: PropertyColor; // For property wildcards: which color to play it as
+  doubleRentCardId?: string;  // For rent cards: a Double The Rent played with it (uses a second play)
 }
 
 export interface RearrangePropertiesData {
@@ -182,6 +188,16 @@ export interface PendingAction {
   myCardId?: string;         // Force Deal: the card given in return
   setId?: string;            // Deal Breaker: the set being taken
   detail?: string;           // Plain-words description of what is at stake
+  cardId?: string;           // The card that started it
+}
+
+/** How an action ended, so the player who started it can be shown the result. */
+export interface FinishedAction {
+  actionId: string;
+  cardId?: string;
+  fromPlayerId: string;
+  targetPlayerId: string;
+  outcome: 'done' | 'blocked';
 }
 
 export interface PaymentActionRequest {
@@ -210,6 +226,7 @@ export interface SocketEvents {
   'create-room': (data: CreateRoomData) => void;
   'join-room': (data: JoinRoomData) => void;
   'start-game': () => void;
+  'play-again': () => void;
   'draw-cards': () => void;
   'play-card': (data: PlayCardData) => void;
   'end-turn': () => void;

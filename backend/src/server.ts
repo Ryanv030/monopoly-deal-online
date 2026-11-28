@@ -149,10 +149,28 @@ io.on('connection', (socket) => {
 
       await gameManager.runExclusive(roomCode, () => gameManager.startGame(roomCode, socket.id));
       io.to(roomCode).emit('game-started');
-      await broadcastState(roomCode);
+      await publish(roomCode);
     } catch (error) {
       console.error('Error starting game:', error);
       socket.emit('error', error instanceof Error ? error.message : 'Failed to start game');
+    }
+  });
+
+  // A finished game starts again with the same players, in the same room
+  socket.on('play-again', async () => {
+    try {
+      const roomCode = await gameManager.getRoomBySocketId(socket.id);
+      if (!roomCode) {
+        socket.emit('error', 'Room not found');
+        return;
+      }
+
+      await gameManager.runExclusive(roomCode, () => gameManager.playAgain(roomCode, socket.id));
+      io.to(roomCode).emit('game-started');
+      await publish(roomCode);
+    } catch (error) {
+      console.error('Error starting a new game:', error);
+      socket.emit('error', error instanceof Error ? error.message : 'Failed to start a new game');
     }
   });
 

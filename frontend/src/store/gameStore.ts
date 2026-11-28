@@ -77,8 +77,9 @@ interface GameStore {
   log: string[];
   // The cards I played on my current turn, for the This turn panel
   turnPlays: TurnPlays;
-  // Words for the play I just sent, waiting for the server to confirm it
-  sentPlayLabel: { cardId: string; title: string; sub: string } | null;
+  // Words for the play I just sent, waiting for the server to confirm it.
+  // A Double The Rent sent with a rent card is its own row in This turn.
+  sentPlayLabel: { cardId: string; title: string; sub: string; extra?: TurnPlay } | null;
 
   // Actions
   connect: () => void;
@@ -88,7 +89,9 @@ interface GameStore {
   attemptReconnect: (roomCode: string, playerId: string, playerName: string) => Promise<void>;
   startGame: () => void;
   drawCards: () => void;
-  playCard: (data: PlayCardData, label?: { title: string; sub: string }) => void;
+  playCard: (data: PlayCardData, label?: { title: string; sub: string; extra?: TurnPlay }) => void;
+  /** After a game ends: deal a new one in the same room, with the same players. */
+  playAgain: () => void;
   endTurn: () => void;
   discardCard: (cardId: string) => void;
   rearrangeProperties: (data: RearrangePropertiesData) => void;
@@ -172,6 +175,14 @@ export const useGameStore = create<GameStore>((set, get) => ({
     
     socket.on('game-started', () => {
       console.log('Game started!');
+      // A new game in the same room starts its turns from the beginning again
+      const { roomCode } = get();
+      try {
+        if (roomCode) sessionStorage.removeItem(playsKey(roomCode));
+      } catch {
+        // Nothing saved, then
+      }
+      set({ turnPlays: { turn: 0, plays: [] }, sentPlayLabel: null, discarding: false, selectedCard: null, log: [] });
     });
     
     socket.on('game-state-update', (state: PlayerGameView) => {
@@ -222,8 +233,9 @@ export const useGameStore = create<GameStore>((set, get) => ({
       const current = get().turnPlays.turn === turn ? get().turnPlays : loadTurnPlays(roomCode);
       const plays = current.turn === turn ? current.plays : [];
       if (plays.some(p => p.cardId === card.id)) return;
-      const label = sentPlayLabel?.cardId === card.id ? sentPlayLabel : { title: 'A card', sub: '' };
-      const next = { turn, plays: [...plays, { cardId: card.id, card, title: label.title, sub: label.sub }] };
+      const label = sentPlayLabel?.cardId === card.id ? sentPlayLabel : { title: 'A card', sub: '', extra: undefined };
+      const extra = label.extra && !plays.some(p => p.cardId === label.extra!.cardId) ? [label.extra] : [];
+      const next = { turn, plays: [...plays, ...extra, { cardId: card.id, card, title: label.title, sub: label.sub }] };
       saveTurnPlays(roomCode, next);
       set({ turnPlays: next, sentPlayLabel: null });
     });
@@ -374,6 +386,12 @@ export const useGameStore = create<GameStore>((set, get) => ({
     });
   },
   
+  playAgain: () => {
+    const { socket } = get();
+    if (!socket) return;
+    socket.emit('play-again');
+  },
+
   endTurn: () => {
     const { socket } = get();
     if (!socket) return;
