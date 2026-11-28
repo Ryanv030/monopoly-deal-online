@@ -2,7 +2,7 @@
 
 Play the Monopoly Deal card game in the browser with 2 to 5 friends. One person makes a room, shares the code, and everyone plays at a round table in real time.
 
-**Play it now: https://monopoly-deal-online-amber.vercel.app** (no sign-up; make a room and send friends the code)
+**Play it now: https://mdeal.online** (no sign-up; make a room and send friends the code)
 
 > A fan project. It isn't affiliated with or endorsed by Hasbro, which owns Monopoly and Monopoly Deal. All card art in this repo is original.
 
@@ -88,7 +88,7 @@ The server owns the game. The browser sends what a player wants to do, the serve
 The live game runs the frontend on Vercel and the server and database on Railway. Any similar hosts will do:
 
 - **Frontend**: build `frontend/` and set `VITE_BACKEND_URL` to the server's address.
-- **Server**: from the repo root, `npm run build` then `npm start`. Set `DATABASE_URL`, and `CLIENT_URL` to the frontend's address. `npm start` applies any new database changes before the server starts.
+- **Server**: from the repo root, `npm run build` then `npm start`. Set `DATABASE_URL`, and `CLIENT_URL` to the frontend's address (several addresses can be listed with commas). `npm start` applies any new database changes before the server starts.
 
 Anyone who can reach your server can make rooms on it, and there is no sign-in. That's fine for friends, but put it behind something if you open it to the world.
 

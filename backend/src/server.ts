@@ -12,9 +12,16 @@ dotenv.config();
 const app = express();
 const httpServer = createServer(app);
 
+// The sites allowed to talk to this server. CLIENT_URL can list several,
+// separated by commas (for example a custom domain and the host's own address).
+const clientOrigins = (process.env.CLIENT_URL || 'http://localhost:5173')
+  .split(',')
+  .map(url => url.trim().replace(/\/+$/, ''))
+  .filter(Boolean);
+
 // Configure CORS for Express
 const corsOptions = {
-  origin: process.env.CLIENT_URL || 'http://localhost:5173',
+  origin: clientOrigins,
   credentials: true,
   methods: ['GET', 'POST', 'PUT', 'DELETE', 'OPTIONS'],
   allowedHeaders: ['Content-Type', 'Authorization'],
@@ -27,7 +34,7 @@ app.use(express.json());
 // Configure Socket.io with CORS
 const io = new Server(httpServer, {
   cors: {
-    origin: process.env.CLIENT_URL || 'http://localhost:5173',
+    origin: clientOrigins,
     credentials: true,
     methods: ['GET', 'POST'],
   },
