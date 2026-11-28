@@ -1,169 +1,99 @@
 # Monopoly Deal Online
 
-A real-time multiplayer implementation of the Monopoly Deal card game with WebSocket support and game persistence.
+Play the Monopoly Deal card game in the browser with 2 to 5 friends. One person makes a room, shares the code, and everyone plays at a round table in real time.
 
-## Features
+> A fan project. It isn't affiliated with or endorsed by Hasbro, which owns Monopoly and Monopoly Deal. All card art in this repo is original.
 
-- 🎮 2-5 player multiplayer support
-- 🔄 Real-time gameplay via WebSockets
-- 🏠 Room-based game sessions with invite codes
-- 💾 Game state persistence with PostgreSQL
-- 🎨 Desktop-first responsive design
-- 🃏 Full implementation of all card types and rules
+## What's in it
 
-## Tech Stack
+- **The whole deck and the official rules**: money, properties, two-colour and any-colour wildcards, rent and Double The Rent, Sly Deal, Forced Deal, Deal Breaker, Just Say No (including saying no back), Debt Collector, It's My Birthday, Pass Go, houses and hotels.
+- **US or UK cards**: the host picks in the lobby. UK games use the London board, call the railroads stations, and show money as plain `3M`.
+- **Saved games**: every game lives in Postgres. A server restart or a closed tab doesn't lose it, and players rejoin their seat with a refresh.
+- **A table you can read**: each opponent's sets show the rent they charge and what their cards are worth. Steals and swaps play out as short animations for both players, and a game log you can move around records every play.
+- **Small comforts**: drag your hand into any order, a chime when your turn comes round, a random first player, and one click to play again.
 
-### Frontend
+## Run it locally
 
-- Vite + React + TypeScript
-- Socket.io-client for real-time communication
-- Zustand for state management
-- React DnD for drag-and-drop interactions
-- Tailwind CSS for styling
+You need Node 20 and Docker (for Postgres), or a Postgres 14+ of your own.
 
-### Backend
-
-- Node.js + Express + TypeScript
-- Socket.io for WebSocket connections
-- PostgreSQL database
-- Prisma ORM
-
-## Setup Instructions
-
-### Prerequisites
-
-- Node.js 18+
-- PostgreSQL 14+
-- npm or yarn
-
-### Database Setup
-
-1. Create a PostgreSQL database:
+### With Docker
 
 ```bash
-createdb monopoly_deal
+docker compose up
 ```
 
-2. Create a `.env` file in the backend directory:
+This starts Postgres, the server on http://localhost:3001 and the game on http://localhost:5174. The database changes are applied when the server starts.
+
+### By hand
+
+1. Start a database. The simplest way is the one in `docker-compose.yml`:
+
+   ```bash
+   docker compose up postgres
+   ```
+
+2. Start the server:
+
+   ```bash
+   cd backend
+   cp .env.example .env      # points at the database above
+   npm install
+   npx prisma generate
+   npx prisma migrate deploy
+   npm run dev
+   ```
+
+3. Start the game in another terminal:
+
+   ```bash
+   cd frontend
+   cp .env.example .env      # points at the server above
+   npm install
+   npm run dev
+   ```
+
+4. Open http://localhost:5173. To play against yourself, open a second browser window (or a private one) and join the room code.
+
+In development, http://localhost:5173/dev/cards shows every card face.
+
+## Tests and checks
 
 ```bash
-cd backend
-cp .env.example .env
+cd backend && npm test        # the rules engine and game flow
+cd frontend && npm run lint   # lint
+cd frontend && npm run build  # type check and production build
 ```
 
-3. Update the `.env` file with your database credentials:
+## How the code is laid out
 
 ```
-DATABASE_URL=postgresql://username:password@localhost:5432/monopoly_deal
-PORT=3001
-JWT_SECRET=your-secret-key-here
-NODE_ENV=development
+backend/    Express and Socket.IO server
+  src/game/GameEngine.ts   the rules: plays, payments, steals, Just Say No, winning
+  src/game/GameManager.ts  rooms, players, dealing, saving and loading games
+  src/server.ts            socket events
+  prisma/                  database schema and migrations
+frontend/   React app (Vite, Tailwind, zustand, react-dnd)
+  src/pages/               landing, lobby and game screens
+  src/components/          cards, the table, and the panes for each choice
+  src/store/gameStore.ts   the socket connection and game state
+shared/     types, the deck, and US/UK card names, used by both sides
 ```
 
-### Backend Setup
+The server owns the game. The browser sends what a player wants to do, the server checks it against the rules, saves it, and sends each player their own view of the table (your hand, everyone else's card counts).
 
-1. Install dependencies:
+## Deploying
 
-```bash
-cd backend
-npm install
-```
+The live game runs the frontend on Vercel and the server and database on Railway. Any similar hosts will do:
 
-2. Generate Prisma client:
+- **Frontend**: build `frontend/` and set `VITE_BACKEND_URL` to the server's address.
+- **Server**: from the repo root, `npm run build` then `npm start`. Set `DATABASE_URL`, and `CLIENT_URL` to the frontend's address. `npm start` applies any new database changes before the server starts.
 
-```bash
-npm run prisma:generate
-```
+Anyone who can reach your server can make rooms on it, and there is no sign-in. That's fine for friends, but put it behind something if you open it to the world.
 
-3. Run database migrations:
+## Contributing
 
-```bash
-npm run prisma:migrate
-```
+Issues and pull requests are welcome. Run the tests, lint and build above before you send one.
 
-4. Start the backend server:
+## Licence
 
-```bash
-npm run dev
-```
-
-The backend will run on http://localhost:3001
-
-### Frontend Setup
-
-1. Install dependencies:
-
-```bash
-cd frontend
-npm install
-```
-
-2. Start the development server:
-
-```bash
-npm run dev
-```
-
-The frontend will run on http://localhost:5173
-
-## How to Play
-
-1. Open the application in your browser
-2. Create a new room or join an existing one with a room code
-3. Share the room code with friends
-4. Once 2+ players have joined, the host can start the game
-5. Follow standard Monopoly Deal rules:
-   - Draw 2 cards at the start of your turn
-   - Play up to 3 cards per turn
-   - First to 3 complete property sets wins!
-
-## Game Rules
-
-### Turn Structure
-
-1. **Draw Phase**: Draw 2 cards from the deck
-2. **Action Phase**: Play up to 3 cards (money, properties, or actions)
-3. **Discard Phase**: Discard down to 7 cards maximum
-
-### Card Types
-
-- **Money Cards**: Build your bank (1M to 10M values)
-- **Property Cards**: Collect sets to win
-- **Property Wildcards**: Can be used as multiple property types
-- **Action Cards**: Game-changing effects like Sly Deal, Force Deal, etc.
-- **Rent Cards**: Charge rent on your properties
-
-### Victory Condition
-
-Be the first player to collect 3 complete property sets!
-
-## Development
-
-### Project Structure
-
-```
-monopoly-deal-online/
-├── frontend/          # React frontend application
-├── backend/           # Node.js backend server
-└── shared/           # Shared types and game logic
-```
-
-### Available Scripts
-
-Backend:
-
-- `npm run dev` - Start development server with hot reload
-- `npm run build` - Build for production
-- `npm run start` - Start production server
-- `npm run prisma:generate` - Generate Prisma client
-- `npm run prisma:migrate` - Run database migrations
-
-Frontend:
-
-- `npm run dev` - Start development server
-- `npm run build` - Build for production
-- `npm run preview` - Preview production build
-
-## License
-
-MIT
+[MIT](LICENSE)

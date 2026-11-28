@@ -28,9 +28,8 @@ services:
     environment:
       - DATABASE_URL=postgresql://postgres:postgres@postgres:5432/monopoly_deal
       - PORT=3001
-      - JWT_SECRET=your-secret-key-here
       - NODE_ENV=development
-      - CLIENT_URL=http://localhost:5173
+      - CLIENT_URL=http://localhost:5174
     volumes:
       - ./backend:/app
       - /app/node_modules
