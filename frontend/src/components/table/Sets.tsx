@@ -1,6 +1,7 @@
 import type { CSSProperties, ReactNode } from 'react';
 import Card from '../Card';
 import CardBack from '../cards/CardBack';
+import { Pips } from '../cards/shared/parts';
 import type { AnyCard, Player, PropertySet } from '../../../../shared/types';
 import { CardType } from '../../../../shared/types';
 import { setCards } from './setCards';
@@ -32,6 +33,7 @@ export function SetStack({
   onClick?: () => void;
 }) {
   const cards = setCards(set);
+  const worth = cards.reduce((sum, c) => sum + c.value, 0);
   const [w, h] = size === 'tiny' ? [64, 89] : [96, 134];
   const label = `${colorDisplayNames[set.color]} set, ${set.properties.length} of ${set.maxSize}${set.isComplete ? ', full' : ''}`;
   const clickable = !!onClick && look !== 'dimmed';
@@ -51,10 +53,27 @@ export function SetStack({
           <Card card={c} size={size} activeColor={c.type === CardType.PROPERTY_WILDCARD ? set.color : undefined} />
         </div>
       ))}
-      {/* The set's rent, not the top card's value, is what the set is worth */}
-      <span className={`rt-set-tag ${set.isComplete ? 'is-full' : ''}`} title={`Rent $${set.rentValue}M`}>
-        {tag ? `${tag} · ` : ''}{tag ? '' : 'Rent '}${set.rentValue}M
-      </span>
+      {/* On a small stack the front card's own value reads like the set's total,
+          so the front shows the rent it charges and what its cards are worth */}
+      {size === 'tiny' && cards.length > 0 && (
+        <div
+          className="rt-set-face"
+          style={{ top: (cards.length - 1) * step + (cards[cards.length - 1].type === CardType.PROPERTY_WILDCARD ? 24 : 30), zIndex: cards.length }}
+          title={`Rent $${set.rentValue}M. The cards are worth $${worth}M if paid away.`}
+        >
+          <b>${set.rentValue}M</b>
+          <span className="lbl">rent</span>
+          <Pips color={set.color} total={set.maxSize} filled={Math.min(set.properties.length, set.maxSize)} size={4} />
+          <span className="worth">worth ${worth}M</span>
+        </div>
+      )}
+      {size === 'tiny' ? (
+        tag && <span className={`rt-set-tag ${set.isComplete ? 'is-full' : ''}`}>{tag}</span>
+      ) : (
+        <span className={`rt-set-tag ${set.isComplete ? 'is-full' : ''}`} title={`Rent $${set.rentValue}M`}>
+          {tag ? `${tag} · ` : ''}{tag ? '' : 'Rent '}${set.rentValue}M
+        </span>
+      )}
     </div>
   );
 }

@@ -845,7 +845,7 @@ export default function GamePage() {
             onMove={moveHandCard}
           />
 
-          <GameLog log={gameState.log?.length ? gameState.log : log} names={players.map(p => p.name)} />
+          <GameLog log={gameState.log?.length ? gameState.log : log} names={players.map(p => p.name)} scale={scale} />
           {isMyTurn && drawn && !gameOver && <ThisTurn plays={plays} statusOf={statusOf} />}
           {controls}
         </div>

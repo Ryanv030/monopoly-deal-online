@@ -302,6 +302,23 @@
   border: 1px solid var(--felt-dark-6);
 }
 .rt-set-tag.is-full { background: var(--brass-light-3); color: var(--brass-light-11); border-color: var(--brass-light-6); }
+.rt-set-face {
+  position: absolute;
+  left: 1px;
+  right: 1px;
+  bottom: 1px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  background: var(--card-face, var(--white));
+  border-radius: 0 0 7px 7px;
+  pointer-events: none;
+}
+.rt-set-face b { font-size: 15px; font-weight: 700; line-height: 1; color: var(--felt-light-12); }
+.rt-set-face .lbl { font-size: 7.5px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: var(--felt-light-11); margin-top: -1px; }
+.rt-set-face .worth { font-size: 8.5px; font-weight: 600; line-height: 1; color: var(--felt-light-11); }
 .rt-noprops { font-size: 12px; color: var(--emerald-dark-11); opacity: 0.8; padding-top: 6px; }
 @keyframes rt-pulse { 50% { opacity: 0.1; transform: scale(1.04); } }
 
@@ -505,9 +522,10 @@
 .rt-hand-empty { position: absolute; left: 0; right: 0; top: 120px; text-align: center; font-size: 13px; color: var(--emerald-dark-11); }
 
 /* ---------- log, this turn, controls ---------- */
-.rt-log { position: absolute; left: 24px; bottom: 24px; width: 262px; height: 147px; padding: 12px 6px 10px 14px; display: flex; flex-direction: column; z-index: 25; }
-.rt-log.is-open { width: 340px; height: 520px; z-index: 60; }
-.rt-log-head { display: flex; align-items: center; justify-content: space-between; padding-right: 8px; }
+.rt-log { position: absolute; padding: 12px 6px 10px 14px; display: flex; flex-direction: column; z-index: 25; }
+.rt-log.is-open { z-index: 60; }
+.rt-log-head { display: flex; align-items: center; justify-content: space-between; padding-right: 8px; cursor: grab; user-select: none; touch-action: none; }
+.rt-log-head:active { cursor: grabbing; }
 .rt-log-toggle { font-size: 11px; font-weight: 600; color: var(--emerald-light-11); padding: 2px 6px; border-radius: 6px; }
 .rt-log-toggle:hover { background: var(--felt-light-3); }
 .rt-log ol { margin-top: 6px; flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 3px; padding-right: 8px; scrollbar-width: thin; }

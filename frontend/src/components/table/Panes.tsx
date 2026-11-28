@@ -19,10 +19,57 @@ function LogLine({ line, names }: { line: string; names: string[] }) {
  * The whole game so far, newest at the bottom. It follows new lines unless
  * the player has scrolled up to read back. It can be opened out to read more.
  */
-export function GameLog({ log, names }: { log: string[]; names: string[] }) {
+const POS_KEY = 'monopoly-deal-log-pos';
+const STAGE_W = 1440;
+const STAGE_H = 900;
+const SIZE = { closed: [262, 200], open: [340, 420] } as const;
+
+function loadPos(): { x: number; y: number } {
+  try {
+    const raw = localStorage.getItem(POS_KEY);
+    if (raw) return JSON.parse(raw);
+  } catch {
+    // Storage can be blocked; it starts in its usual place
+  }
+  // Left of the table, clear of the hand and the opponents
+  return { x: 24, y: 250 };
+}
+
+export function GameLog({ log, names, scale }: { log: string[]; names: string[]; scale: number }) {
   const [open, setOpen] = useState(false);
+  const [pos, setPos] = useState(loadPos);
   const list = useRef<HTMLOListElement>(null);
   const atBottom = useRef(true);
+  const [w, h] = open ? SIZE.open : SIZE.closed;
+  // Kept on the table whatever its size
+  const x = Math.min(Math.max(0, pos.x), STAGE_W - w);
+  const y = Math.min(Math.max(0, pos.y), STAGE_H - h);
+
+  // Drag it by its title bar
+  const startDrag = (e: React.PointerEvent) => {
+    if ((e.target as HTMLElement).closest('button')) return;
+    e.preventDefault();
+    const from = { px: e.clientX, py: e.clientY, x, y };
+    let last = { x, y };
+    const move = (ev: PointerEvent) => {
+      last = {
+        x: Math.min(Math.max(0, from.x + (ev.clientX - from.px) / scale), STAGE_W - w),
+        y: Math.min(Math.max(0, from.y + (ev.clientY - from.py) / scale), STAGE_H - h),
+      };
+      setPos(last);
+    };
+    const up = () => {
+      window.removeEventListener('pointermove', move);
+      window.removeEventListener('pointerup', up);
+      try {
+        localStorage.setItem(POS_KEY, JSON.stringify(last));
+      } catch {
+        // Not worth failing over
+      }
+    };
+    window.addEventListener('pointermove', move);
+    window.addEventListener('pointerup', up);
+  };
 
   useEffect(() => {
     const el = list.current;
@@ -35,8 +82,8 @@ export function GameLog({ log, names }: { log: string[]; names: string[] }) {
   };
 
   return (
-    <section className={`rt-log ui-pane ${open ? 'is-open' : ''}`} aria-label="Game log">
-      <div className="rt-log-head">
+    <section className={`rt-log ui-pane ${open ? 'is-open' : ''}`} aria-label="Game log" style={{ left: x, top: y, width: w, height: h }}>
+      <div className="rt-log-head" onPointerDown={startDrag} title="Drag to move">
         <p className="ui-eyebrow">Game log</p>
         <button type="button" className="rt-log-toggle" onClick={() => setOpen(o => !o)} aria-expanded={open}>
           {open ? 'Smaller' : 'Bigger'}
