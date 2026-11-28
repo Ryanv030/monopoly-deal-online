@@ -23,22 +23,10 @@ import {
   buildingCards,
   buildingRentBonus,
 } from '../../../shared/cards';
+import { colorName, moneyText } from '../../../shared/edition';
+import type { Edition } from '../../../shared/edition';
 
 type TableCard = PropertyCard | PropertyWildcard;
-
-const COLOR_NAMES: Record<string, string> = {
-  BROWN: 'Brown',
-  LIGHT_BLUE: 'Light Blue',
-  PINK: 'Pink',
-  ORANGE: 'Orange',
-  RED: 'Red',
-  YELLOW: 'Yellow',
-  GREEN: 'Green',
-  BLUE: 'Blue',
-  RAILROAD: 'Railroad',
-  UTILITY: 'Utility',
-  WILD: 'Wild',
-};
 
 const ACTION_NAMES: Record<string, string> = {
   PASS_GO: 'Pass Go',
@@ -95,9 +83,22 @@ export class GameEngine {
   // The pending state as last written to the database
   private savedState = JSON.stringify({ pendingActions: [], doubleRentActive: false });
 
-  constructor(gameId: string, prisma: PrismaClient) {
+  private edition: Edition;
+
+  constructor(gameId: string, prisma: PrismaClient, edition: Edition = 'US') {
     this.gameId = gameId;
     this.prisma = prisma;
+    this.edition = edition;
+  }
+
+  /** "$3M", or "£3M" with UK cards */
+  private money(amount: number | string) {
+    return moneyText(amount, this.edition);
+  }
+
+  /** "Railroad", or "Station" with UK cards */
+  private colour(color: string) {
+    return colorName(color, this.edition);
   }
 
   // --------------------------------------------------------------------------
@@ -353,9 +354,9 @@ export class GameEngine {
     if (card.type === CardType.PROPERTY_WILDCARD) {
       const colors = (card as PropertyWildcard).colors;
       if (colors.length > 2) return 'a multi-color wildcard';
-      return `a ${colors.map(c => COLOR_NAMES[c] || c).join('/')} wildcard`;
+      return `a ${colors.map(c => this.colour(c)).join('/')} wildcard`;
     }
-    if (card.type === CardType.MONEY) return `$${card.value}M`;
+    if (card.type === CardType.MONEY) return `${this.money(card.value)}`;
     if (card.type === CardType.RENT) return 'a Rent card';
     return ACTION_NAMES[(card as ActionCard).actionType] || 'an action card';
   }
@@ -625,7 +626,7 @@ export class GameEngine {
     switch (card.type) {
       case CardType.MONEY:
         await this.playMoneyCard(playerId, card);
-        this.log(`${name} banked $${card.value}M`);
+        this.log(`${name} banked ${this.money(card.value)}`);
         break;
 
       case CardType.PROPERTY:
@@ -639,7 +640,7 @@ export class GameEngine {
         this.log(
           card.type === CardType.PROPERTY
             ? `${name} played ${this.describeCard(card)}`
-            : `${name} played ${this.describeCard(card)} as ${COLOR_NAMES[color] || color}`
+            : `${name} played ${this.describeCard(card)} as ${this.colour(color)}`
         );
         break;
       }
@@ -655,7 +656,7 @@ export class GameEngine {
             );
           }
           await this.playMoneyCard(playerId, card);
-          this.log(`${name} banked ${this.describeCard(card)} as $${card.value}M`);
+          this.log(`${name} banked ${this.describeCard(card)} as ${this.money(card.value)}`);
         } else {
           try {
             result = card.type === CardType.RENT
@@ -733,7 +734,7 @@ export class GameEngine {
     }
 
     if (!this.canBeColor(card, color)) {
-      throw new Error(`This card cannot be played as ${COLOR_NAMES[color] || color}`);
+      throw new Error(`This card cannot be played as ${this.colour(color)}`);
     }
 
     // A full set cannot take another card, so any extra starts a new set.
@@ -812,14 +813,14 @@ export class GameEngine {
         }
         const request = await this.startSteal(playerId, targetId, 'deal-breaker', 'Deal Breaker', {
           setId: set.id,
-          detail: `the complete ${COLOR_NAMES[set.color] || set.color} set`,
+          detail: `the complete ${this.colour(set.color)} set`,
         });
         return { playerId, card, actionRequest: request };
       }
 
       case ActionType.DEBT_COLLECTOR: {
         const targetId = this.requireTarget(playerId, data.targetPlayerId);
-        this.log(`${name} played Debt Collector on ${await this.nameOf(targetId)} for $5M`);
+        this.log(`${name} played Debt Collector on ${await this.nameOf(targetId)} for ${this.money(5)}`);
         const requests = await this.requestPayments(playerId, [targetId], 5, 'Debt Collector');
         return { playerId, card, actionRequest: requests[0] };
       }
@@ -831,7 +832,7 @@ export class GameEngine {
             id: { not: playerId },
           },
         });
-        this.log(`${name} played It's My Birthday: everyone pays $2M`);
+        this.log(`${name} played It's My Birthday: everyone pays ${this.money(2)}`);
         const requests = await this.requestPayments(
           playerId,
           others.map(p => p.id),
@@ -848,7 +849,7 @@ export class GameEngine {
         }
         const isHotel = actionCard.actionType === ActionType.HOTEL;
         const color = await this.addBuildingToSet(playerId, data.propertySetId, actionCard);
-        this.log(`${name} added a ${isHotel ? 'Hotel' : 'House'} to ${COLOR_NAMES[color] || color}`);
+        this.log(`${name} added a ${isHotel ? 'Hotel' : 'House'} to ${this.colour(color)}`);
         return { playerId, card };
       }
 
@@ -949,12 +950,12 @@ export class GameEngine {
     }
 
     const name = await this.nameOf(playerId);
-    const colorName = COLOR_NAMES[rentColor] || rentColor;
+    const colorName = this.colour(rentColor);
     const who = rentCard.rentType === RentType.WILD
       ? await this.nameOf(targetIds[0])
       : 'everyone';
     this.log(
-      `${name} charged ${who} $${rentAmount}M ${colorName} rent${doubled ? ' (doubled)' : ''}`
+      `${name} charged ${who} ${this.money(rentAmount)} ${colorName} rent${doubled ? ' (doubled)' : ''}`
     );
 
     const requests = await this.requestPayments(playerId, targetIds, rentAmount, 'Rent', rentColor);
@@ -1500,7 +1501,7 @@ export class GameEngine {
     });
 
     this.log(
-      `${await this.nameOf(playerId)} moved a wildcard from ${COLOR_NAMES[oldColor] || oldColor} to ${COLOR_NAMES[newColor] || newColor}`
+      `${await this.nameOf(playerId)} moved a wildcard from ${this.colour(oldColor)} to ${this.colour(newColor)}`
     );
 
     return { success: true, oldColor, newColor };
@@ -1612,7 +1613,7 @@ export class GameEngine {
 
       // Cannot use $0 wildcards for payment
       if (card.type === CardType.PROPERTY_WILDCARD && card.value === 0) {
-        throw new Error('Cannot use multi-color wildcards ($0 value) for payment');
+        throw new Error('Cannot use multi-color wildcards for payment: they have no money value');
       }
 
       set.properties.splice(loc.cardIndex, 1);
@@ -1624,7 +1625,7 @@ export class GameEngine {
     // You pay in full, or with everything you have if you cannot. No change is given.
     if (paidAmount < requiredAmount && paidAmount < payableTotal) {
       throw new Error(
-        `You owe $${requiredAmount}M. Pay the full amount, or everything you have if you cannot.`
+        `You owe ${this.money(requiredAmount)}. Pay the full amount, or everything you have if you cannot.`
       );
     }
 
@@ -1664,7 +1665,7 @@ export class GameEngine {
       .filter(c => c.type === CardType.PROPERTY || c.type === CardType.PROPERTY_WILDCARD)
       .map(c => this.describeCard(c));
     this.log(
-      `${await this.nameOf(debtorId)} paid ${await this.nameOf(creditorId)} $${paidAmount}M` +
+      `${await this.nameOf(debtorId)} paid ${await this.nameOf(creditorId)} ${this.money(paidAmount)}` +
         (properties.length > 0 ? ` (including ${properties.join(', ')})` : '')
     );
 

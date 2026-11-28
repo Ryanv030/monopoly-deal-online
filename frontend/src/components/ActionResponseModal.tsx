@@ -1,6 +1,7 @@
 import type { ActionResponse, AnyCard, PendingAction, Player, PropertySet } from '../../../shared/types';
 import { buildingCards } from '../../../shared/cards';
 import Card from './Card';
+import { money } from '../utils/edition';
 
 interface ActionResponseModalProps {
   action: PendingAction;
@@ -35,7 +36,7 @@ export default function ActionResponseModal({
   const iAmTarget = action.targetPlayerId === myPlayerId;
 
   const what = action.type === 'payment'
-    ? `${action.cardName} for $${action.amount ?? 0}M`
+    ? `${action.cardName} for ${money(action.amount ?? 0)}`
     : action.cardName;
 
   // What is at stake, drawn as the real cards

@@ -1,4 +1,5 @@
 import type { PropertyColor } from '../../../shared/types';
+import { getEdition } from './edition';
 
 export const colorDisplayNames: Record<PropertyColor, string> = {
   BROWN: 'Brown',
@@ -9,7 +10,10 @@ export const colorDisplayNames: Record<PropertyColor, string> = {
   YELLOW: 'Yellow',
   GREEN: 'Green',
   BLUE: 'Blue',
-  RAILROAD: 'Railroad',
+  // UK cards call the railroads stations
+  get RAILROAD() {
+    return getEdition() === 'UK' ? 'Station' : 'Railroad';
+  },
   UTILITY: 'Utility',
   WILD: 'Wild',
 };
@@ -24,7 +28,9 @@ export const colorShortNames: Record<PropertyColor, string> = {
   YELLOW: 'Yellow',
   GREEN: 'Green',
   BLUE: 'Blue',
-  RAILROAD: 'Rail',
+  get RAILROAD() {
+    return getEdition() === 'UK' ? 'Station' : 'Rail';
+  },
   UTILITY: 'Utility',
   WILD: 'Wild',
 };

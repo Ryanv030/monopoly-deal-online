@@ -5,6 +5,7 @@ import DropZone from '../DropZone';
 import { canDropOnBank, canDropOnProperties } from '../../dnd/dropValidation';
 import { SetStack } from './Sets';
 import type { SetLook } from './setCards';
+import { money } from '../../utils/edition';
 
 interface MyTableProps {
   sets: PropertySet[];
@@ -52,7 +53,7 @@ export default function MyTable({ sets, bank, canPlay, onPlay, onBank, openSetId
     <div className="rt-bank">
       <div className="rt-bank-head">
         <span className="ui-eyebrow">Bank</span>
-        <b>${bankTotal}M</b>
+        <b>{money(bankTotal)}</b>
       </div>
       <div className="rt-bank-fan" style={{ width: 64 + fanStep * Math.max(0, bank.length - 1) }}>
         {bank.length === 0 && <div className="rt-empty" style={{ width: 120, height: 89 }}>Money goes here</div>}

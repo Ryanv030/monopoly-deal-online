@@ -3,6 +3,7 @@ import type { CardSize } from './CardBase';
 import { Band, Coin, Footer, Pips } from './shared/parts';
 import type { PropertyCard as PropertyCardType } from '../../../../shared/types';
 import { colorDisplayNames, setInkVar, setVar } from '../../utils/colors';
+import { money } from '../../utils/edition';
 
 interface PropertyCardProps {
   card: PropertyCardType;
@@ -23,7 +24,7 @@ export default function PropertyCard({ card, onClick, selected, size = 'full' }:
           <span className="text-[8px] leading-[1.15] font-semibold text-center line-clamp-2">{card.name}</span>
         </div>
         <div className="flex-1 flex flex-col items-center justify-center gap-1">
-          <span className="text-[14px] font-bold leading-none">${card.value}M</span>
+          <span className="text-[14px] font-bold leading-none">{money(card.value)}</span>
           <Pips color={card.color} total={setSize} filled={setSize} size={4} />
         </div>
       </CardBase>
@@ -41,7 +42,7 @@ export default function PropertyCard({ card, onClick, selected, size = 'full' }:
             <div key={i} className="flex items-center gap-[3px]">
               <Pips color={card.color} total={setSize} filled={i + 1} />
               <span className="flex-1" />
-              <span className={`card-value ${i === setSize - 1 ? '' : 'card-muted'}`}>${rent}M</span>
+              <span className={`card-value ${i === setSize - 1 ? '' : 'card-muted'}`}>{money(rent)}</span>
             </div>
           ))}
         </div>

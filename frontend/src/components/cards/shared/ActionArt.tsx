@@ -1,6 +1,7 @@
 import type { CSSProperties, ReactNode } from 'react';
 import { ActionType } from '../../../../../shared/types';
 import { ACTION_ROLE, roleVars } from './cardMeta';
+import { money } from '../../../utils/edition';
 
 /*
  * Illustrations for the action cards, 128 x 100, matching the Figma
@@ -112,7 +113,7 @@ function Art({ type }: { type: ActionType }) {
         <path d="M40 10H88V84L84 88L80 84L76 88L72 84L68 88L64 84L60 88L56 84L52 88L48 84L44 88L40 84Z" className="fface s7" strokeWidth={1.2} strokeLinejoin="round" />
         <rect x="47" y="18" width="26" height="3" rx="1.5" className="f5" /><rect x="47" y="25" width="18" height="3" rx="1.5" className="f5" />
         <path d="M46 62H82" className="s7" strokeWidth={1} strokeDasharray="3 3" fill="none" /><rect x="47" y="69" width="34" height="3" rx="1.5" className="f5" />
-        <Over text="$5M" size={17} x={64} y={44} /></>);
+        <Over text={money(5)} size={17} x={64} y={44} /></>);
     }
     case ActionType.ITS_MY_BIRTHDAY:
       return (<><Bg />
@@ -126,12 +127,12 @@ function Art({ type }: { type: ActionType }) {
     case ActionType.HOUSE:
       return (<><Bg /><Grid /><polygon points="32,52 64,26 96,52" className="f11" /><rect x="40" y="50" width="48" height="34" className="f9" />
         <rect x="58" y="64" width="12" height="20" rx="1" className="fface" /><rect x="46" y="57" width="8" height="8" rx="1" className="fface" /><rect x="74" y="57" width="8" height="8" rx="1" className="fface" />
-        <Over text="+$3M" size={12} x={108} y={14} /></>);
+        <Over text={`+${money(3)}`} size={12} x={108} y={14} /></>);
     case ActionType.HOTEL: {
       const windows: ReactNode[] = [];
       for (let j = 0; j < 5; j++) for (let i = 0; i < 3; i++) windows.push(<rect key={`${i}-${j}`} x={50 + i * 11} y={24 + j * 10} width="6" height="6" rx="1" className="fface" />);
       return (<><Bg /><Grid /><rect x="44" y="16" width="40" height="72" className="f9" /><rect x="40" y="10" width="48" height="8" rx="2" className="f11" />
-        {windows}<rect x="58" y="76" width="12" height="12" rx="1" className="fface" /><Over text="+$4M" size={12} x={108} y={14} /></>);
+        {windows}<rect x="58" y="76" width="12" height="12" rx="1" className="fface" /><Over text={`+${money(4)}`} size={12} x={108} y={14} /></>);
     }
     default:
       return <Bg />;

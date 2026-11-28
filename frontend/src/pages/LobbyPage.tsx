@@ -1,7 +1,8 @@
 import { useGameStore } from '../store/gameStore';
+import { EDITIONS, EDITION_LABELS } from '../../../shared/edition';
 
 export default function LobbyPage() {
-  const { roomCode, gameState, playerId, startGame } = useGameStore();
+  const { roomCode, gameState, playerId, startGame, chooseEdition } = useGameStore();
 
   const currentPlayer = gameState?.players.find(p => p.id === playerId);
   const isHost = currentPlayer?.isHost || false;
@@ -105,6 +106,37 @@ export default function LobbyPage() {
               </div>
             ))}
           </div>
+        </div>
+
+        {/* Which country's cards: the host picks, everyone sees it */}
+        <div className="mb-6">
+          <h2 className="font-display text-xl font-semibold mb-3 text-retro-cream">Cards</h2>
+          <div role="radiogroup" aria-label="Which country's cards" className="grid grid-cols-2 gap-2">
+            {EDITIONS.map(edition => {
+              const on = (gameState.edition ?? 'US') === edition;
+              return (
+                <button
+                  key={edition}
+                  type="button"
+                  role="radio"
+                  aria-checked={on}
+                  disabled={!isHost}
+                  onClick={() => chooseEdition(edition)}
+                  className={`rounded-xl p-3 border text-left font-body transition-colors ${
+                    on
+                      ? 'border-retro-gold bg-retro-gold/15 text-retro-cream'
+                      : 'border-retro-gold-dark/25 bg-retro-walnut/30 text-retro-parchment/75'
+                  } ${isHost ? 'hover:border-retro-gold/70 cursor-pointer' : 'cursor-default'}`}
+                >
+                  <span className="block font-display font-semibold">{EDITION_LABELS[edition]}</span>
+                  <span className="block text-sm opacity-80">
+                    {edition === 'UK' ? 'Old Kent Road to Mayfair, stations, £' : 'Mediterranean to Boardwalk, railroads, $'}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+          {!isHost && <p className="text-sm text-retro-parchment/60 mt-2 font-body">The host picks the cards.</p>}
         </div>
 
         {/* Start Game Button */}

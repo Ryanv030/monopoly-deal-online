@@ -1,6 +1,7 @@
 import type { AnyCard, PropertyColor } from '../../../../shared/types';
 import { CardType } from '../../../../shared/types';
 import { colorDisplayNames } from '../../utils/colors';
+import { money } from '../../utils/edition';
 
 /** A card as it sits on the table: a wildcard shows the colour it is used as. */
 export interface TableCard {
@@ -76,7 +77,7 @@ export function sceneCopy(scene: Scene, playsLeft: number) {
     case 'dc':
       return {
         title: 'Play Debt Collector?',
-        body: `${scene.toName} pays you $${scene.amount}M. ${uses} ${scene.toName} can still say no.`,
+        body: `${scene.toName} pays you ${money(scene.amount)}. ${uses} ${scene.toName} can still say no.`,
         button: 'Play Debt Collector',
         c2: ['Billing…', `The bill is flying over to ${scene.toName}.`],
         c3: ['Paid!', `${scene.toName} paid up. It's in your bank.`],
@@ -90,7 +91,7 @@ export function sceneCopy(scene: Scene, playsLeft: number) {
       const who = many ? 'Everyone' : scene.payers[0];
       return {
         title: `Charge ${color} rent?`,
-        body: `${who} pays you $${scene.amount}M for your ${color} set${scene.doubled ? ', doubled' : ''}. ${usesRent} ${many ? 'Each player' : who} can still say no.`,
+        body: `${who} pays you ${money(scene.amount)} for your ${color} set${scene.doubled ? ', doubled' : ''}. ${usesRent} ${many ? 'Each player' : who} can still say no.`,
         button: 'Charge rent',
         c2: ['Collecting…', many ? 'A bill is bouncing off to every player.' : `A bill is bouncing over to ${who}.`],
         c3: ['Collected!', many ? 'Everyone has answered. What they paid is in your bank.' : `${who} paid up. It's in your bank.`],
@@ -100,7 +101,7 @@ export function sceneCopy(scene: Scene, playsLeft: number) {
       const many = scene.payers.length > 1;
       return {
         title: "Play It's My Birthday?",
-        body: `${many ? 'Everyone pays' : `${scene.payers[0]} pays`} you $${scene.amount}M. ${uses} ${many ? 'Each player' : scene.payers[0]} can still say no.`,
+        body: `${many ? 'Everyone pays' : `${scene.payers[0]} pays`} you ${money(scene.amount)}. ${uses} ${many ? 'Each player' : scene.payers[0]} can still say no.`,
         button: "Play It's My Birthday",
         c2: ['Party time…', many ? 'A balloon is floating off to every player.' : `A balloon is floating over to ${scene.payers[0]}.`],
         c3: ['Collected!', many ? 'Everyone has answered. What they paid is in your bank.' : `${scene.payers[0]} paid up. It's in your bank.`],

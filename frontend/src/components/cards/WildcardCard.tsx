@@ -6,6 +6,7 @@ import { PropertyColor } from '../../../../shared/types';
 import type { PropertyWildcard } from '../../../../shared/types';
 import { PROPERTY_RENT_VALUES } from '../../../../shared/cards';
 import { SET_COLORS, colorDisplayNames, colorShortNames, setInkVar, setVar } from '../../utils/colors';
+import { money } from '../../utils/edition';
 
 interface WildcardCardProps {
   card: PropertyWildcard;
@@ -44,7 +45,7 @@ export default function WildcardCard({ card, onClick, selected, size = 'full', a
         <div className="flex-1 flex flex-col items-center justify-center gap-0.5">
           <span className="text-[10px] font-bold leading-none">Wild</span>
           <span className="text-[8px] card-muted leading-none">
-            {isAny ? (activeColor ? `as ${colorShortNames[activeColor]}` : 'any colour') : `$${card.value}M`}
+            {isAny ? (activeColor ? `as ${colorShortNames[activeColor]}` : 'any colour') : `${money(card.value)}`}
           </span>
         </div>
       </CardBase>

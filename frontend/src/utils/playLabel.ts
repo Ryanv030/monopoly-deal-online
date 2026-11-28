@@ -2,6 +2,7 @@ import { ActionType, CardType, RentType } from '../../../shared/types';
 import type { ActionCard, AnyCard, PlayCardData, Player, PropertyColor, PropertySet } from '../../../shared/types';
 import { buildingCards } from '../../../shared/cards';
 import { colorDisplayNames } from './colors';
+import { money } from '../utils/edition';
 
 /** Names as printed on the cards. */
 export const ACTION_NAMES: Record<ActionType, string> = {
@@ -49,11 +50,11 @@ export function playLabel(
 
   if (data.playAsMoney) {
     const name = card.type === CardType.ACTION ? ACTION_NAMES[(card as ActionCard).actionType] : 'Rent';
-    return { title: `${name} as $${card.value}M`, sub: 'to your bank' };
+    return { title: `${name} as ${money(card.value)}`, sub: 'to your bank' };
   }
   switch (card.type) {
     case CardType.MONEY:
-      return { title: `$${card.value}M`, sub: 'to your bank' };
+      return { title: `${money(card.value)}`, sub: 'to your bank' };
     case CardType.PROPERTY:
       return { title: card.name, sub: `to your ${lower(card.color)} set` };
     case CardType.PROPERTY_WILDCARD:
@@ -63,7 +64,7 @@ export function playLabel(
       const best = ctx.mySets.filter(s => s.color === color).reduce((m, s) => Math.max(m, s.rentValue), 0);
       const amount = best * (ctx.doubleRent ? 2 : 1);
       const who = card.rentType === RentType.WILD && data.targetPlayerId ? nameOf(data.targetPlayerId) : 'everyone';
-      return { title: `Rent · ${color ? lower(color) : ''}`, sub: `$${amount}M from ${who}` };
+      return { title: `Rent · ${color ? lower(color) : ''}`, sub: `${money(amount)} from ${who}` };
     }
     case CardType.ACTION:
       switch (card.actionType) {
@@ -79,9 +80,9 @@ export function playLabel(
           return { title: `Deal Breaker → ${set ? lower(set.color) : 'full'} set`, sub: `from ${nameOf(data.targetPlayerId)}` };
         }
         case ActionType.DEBT_COLLECTOR:
-          return { title: 'Debt Collector', sub: `$5M from ${nameOf(data.targetPlayerId)}` };
+          return { title: 'Debt Collector', sub: `${money(5)} from ${nameOf(data.targetPlayerId)}` };
         case ActionType.ITS_MY_BIRTHDAY:
-          return { title: "It's My Birthday", sub: '$2M from everyone' };
+          return { title: "It's My Birthday", sub: `${money(2)} from everyone` };
         case ActionType.PASS_GO:
           return { title: 'Pass Go', sub: 'drew 2 cards' };
         case ActionType.DOUBLE_THE_RENT:

@@ -156,6 +156,22 @@ io.on('connection', (socket) => {
     }
   });
 
+  // The host picks US or UK cards in the lobby
+  socket.on('set-edition', async (edition) => {
+    try {
+      const roomCode = await gameManager.getRoomBySocketId(socket.id);
+      if (!roomCode) {
+        socket.emit('error', 'Room not found');
+        return;
+      }
+      await gameManager.runExclusive(roomCode, () => gameManager.setEdition(roomCode, socket.id, edition));
+      await broadcastState(roomCode);
+    } catch (error) {
+      console.error('Error changing the cards:', error);
+      socket.emit('error', error instanceof Error ? error.message : 'Failed to change the cards');
+    }
+  });
+
   // A finished game starts again with the same players, in the same room
   socket.on('play-again', async () => {
     try {

@@ -4,6 +4,7 @@ import type { AnyCard, PendingAction, Player, PropertySet } from '../../../share
 import { CardType } from '../../../shared/types';
 import { buildingCards } from '../../../shared/cards';
 import { colorDisplayNames, setVar } from '../utils/colors';
+import { money } from '../utils/edition';
 
 interface PaymentModalProps {
   payment: PendingAction;
@@ -120,13 +121,13 @@ export default function PaymentModal({
           {payment.cardName}
           {payment.rentColor && ` (${colorDisplayNames[payment.rentColor]})`}
         </p>
-        <h3 id="payment-title">You owe ${amount}M to {creditorName}</h3>
+        <h3 id="payment-title">You owe {money(amount)} to {creditorName}</h3>
         {!hasNoAssets && !mustPayEverything && (
           <div className="mt-2 mb-1">
             <div className="flex items-baseline justify-between gap-3 mb-1">
               <span className="text-sm text-[var(--felt-light-11)]">Selected</span>
               <span className={`font-bold text-lg tabular-nums ${canPay ? 'text-[var(--leaf-light-11)]' : 'text-[var(--brass-light-11)]'}`}>
-                ${selectedTotal}M / ${amount}M
+                {money(selectedTotal)} / {money(amount)}
               </span>
             </div>
             <div className="h-2 rounded-full bg-[var(--felt-light-3)] overflow-hidden" aria-hidden="true">
@@ -147,7 +148,7 @@ export default function PaymentModal({
           ) : mustPayEverything ? (
             <div>
               <p className="mb-3">
-                Everything you have on the table is worth ${payableTotal}M, so all of it goes to {creditorName}.
+                Everything you have on the table is worth {money(payableTotal)}, so all of it goes to {creditorName}.
               </p>
               <div className="flex flex-wrap gap-2">
                 {payableCards.map(({ card }) => (
@@ -157,7 +158,7 @@ export default function PaymentModal({
             </div>
           ) : (
             <>
-              <p className="mb-1">Pick cards from your table worth at least ${amount}M.</p>
+              <p className="mb-1">Pick cards from your table worth at least {money(amount)}.</p>
 
               {myBank.length > 0 && section('Bank', (
                 <div className="flex flex-wrap gap-2 pt-2">
@@ -203,11 +204,11 @@ export default function PaymentModal({
             <button type="button" onClick={() => onPay([])} className="ui-btn ui-btn-primary">OK</button>
           ) : mustPayEverything ? (
             <button type="button" onClick={() => onPay(payableCards.map(({ card }) => card.id))} className="ui-btn ui-btn-primary">
-              Pay ${payableTotal}M
+              Pay {money(payableTotal)}
             </button>
           ) : (
             <button type="button" onClick={() => onPay(selectedCardIds)} disabled={!canPay} className="ui-btn ui-btn-primary">
-              Pay ${selectedTotal}M
+              Pay {money(selectedTotal)}
             </button>
           )}
         </div>

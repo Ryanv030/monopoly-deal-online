@@ -10,6 +10,8 @@ import {
   ActionResponse,
 } from '../../../shared/types';
 import { createDeck } from '../../../shared/cards';
+import { isEdition, localiseDeck } from '../../../shared/edition';
+import type { Edition } from '../../../shared/edition';
 import { GameEngine } from './GameEngine';
 
 // How long a player has to be gone before the others may move on without them
@@ -70,7 +72,7 @@ export class GameManager {
     }
 
     // Pick up any payments and steals that were waiting when the server stopped
-    const engine = new GameEngine(game.id, this.prisma);
+    const engine = new GameEngine(game.id, this.prisma, editionOf(game));
     await engine.restore();
     this.gameEngines.set(roomCode, engine);
     return engine;
@@ -264,9 +266,31 @@ export class GameManager {
     await this.dealNewGame(roomCode, game);
   }
 
-  private async dealNewGame(roomCode: string, game: { id: string; players: { id: string }[] }) {
-    // Create and shuffle deck
-    const deck = createDeck();
+  /** The host picks which country's cards to play with, before the game starts. */
+  async setEdition(roomCode: string, socketId: string, edition: unknown) {
+    if (!isEdition(edition)) {
+      throw new Error('Pick US or UK cards');
+    }
+    const game = await this.prisma.game.findUnique({
+      where: { roomCode },
+      include: { players: true },
+    });
+    if (!game) {
+      throw new Error('Game not found');
+    }
+    const player = game.players.find(p => p.id === this.socketToPlayer.get(socketId));
+    if (!player?.isHost) {
+      throw new Error('Only the host can choose the cards');
+    }
+    if (game.status !== 'WAITING') {
+      throw new Error('The cards can only be changed before the game starts');
+    }
+    await this.prisma.game.update({ where: { id: game.id }, data: { edition } });
+  }
+
+  private async dealNewGame(roomCode: string, game: { id: string; edition?: string | null; players: { id: string }[] }) {
+    // Create and shuffle deck, named for the edition
+    const deck = localiseDeck(createDeck(), editionOf(game));
     
     // Deal 5 cards to each player
     const hands: Map<string, AnyCard[]> = new Map();
@@ -307,7 +331,7 @@ export class GameManager {
     });
     
     // Create game engine instance
-    const engine = new GameEngine(game.id, this.prisma);
+    const engine = new GameEngine(game.id, this.prisma, editionOf(game));
     this.gameEngines.set(roomCode, engine);
     await engine.announceTurn(firstPlayer.id);
   }
@@ -464,6 +488,7 @@ export class GameManager {
       finishedActions: engine?.getFinishedActions() ?? [],
       doubleRentActive: engine?.isDoubleRentActive() ?? false,
       log: engine?.getLog() ?? [],
+      edition: editionOf(game),
       myHand: (player.hand?.cards as unknown as AnyCard[]) || [],
       myBank: (player.bank?.cards as unknown as AnyCard[]) || [],
       myProperties: (player.properties?.propertySets as unknown as PropertySet[]) || [],
@@ -589,4 +614,8 @@ export class GameManager {
       connected: player.connectionStatus === 'CONNECTED',
     };
   }
+}
+/** Games made before editions existed play with US cards. */
+function editionOf(game: { edition?: string | null }): Edition {
+  return isEdition(game.edition) ? game.edition : 'US';
 }

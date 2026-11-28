@@ -5,20 +5,22 @@ import ActionArt from './shared/ActionArt';
 import { ACTION_ROLE } from './shared/cardMeta';
 import type { ActionType } from '../../../../shared/types';
 import type { ActionCard as ActionCardType } from '../../../../shared/types';
+import { money } from '../../utils/edition';
 
 // Names and short rules text, as on the Figma Card/Action variants.
-const ACTION_COPY: Record<ActionType, [string, string]> = {
+// A function, so the money in the rules follows the game's edition
+const actionCopy = (): Record<ActionType, [string, string]> => ({
   PASS_GO: ['Pass Go', 'Draw 2 extra cards.'],
   SLY_DEAL: ['Sly Deal', 'Steal a property from another player. Not from a full set.'],
   FORCE_DEAL: ['Forced Deal', 'Swap a property with another player. Not from full sets.'],
   DEAL_BREAKER: ['Deal Breaker', 'Steal a complete property set from another player.'],
   JUST_SAY_NO: ['Just Say No', 'Cancel any action played against you.'],
-  DEBT_COLLECTOR: ['Debt Collector', 'Pick one player. They pay you $5M.'],
-  ITS_MY_BIRTHDAY: ["It's My Birthday", 'Every player pays you $2M.'],
+  DEBT_COLLECTOR: ['Debt Collector', `Pick one player. They pay you ${money(5)}.`],
+  ITS_MY_BIRTHDAY: ["It's My Birthday", `Every player pays you ${money(2)}.`],
   DOUBLE_THE_RENT: ['Double the Rent', 'Play with a rent card to double what they pay.'],
-  HOUSE: ['House', 'Add to a full set. Its rent goes up $3M.'],
-  HOTEL: ['Hotel', 'Add to a full set with a house. Rent up $4M.'],
-};
+  HOUSE: ['House', `Add to a full set. Its rent goes up ${money(3)}.`],
+  HOTEL: ['Hotel', `Add to a full set with a house. Rent up ${money(4)}.`],
+});
 
 interface ActionCardProps {
   card: ActionCardType;
@@ -30,7 +32,7 @@ interface ActionCardProps {
 // White face with an inset art window. Each action has its own picture,
 // coloured by what it does: draw, steal, charge, defend or build.
 export default function ActionCard({ card, onClick, selected, size = 'full' }: ActionCardProps) {
-  const [name, rules] = ACTION_COPY[card.actionType] ?? [card.actionType, card.description];
+  const [name, rules] = actionCopy()[card.actionType] ?? [card.actionType, card.description];
   const role = ACTION_ROLE[card.actionType] ?? 'draw';
   const common = { onClick, selected, size, label: `${name} action card` };
 
@@ -44,7 +46,7 @@ export default function ActionCard({ card, onClick, selected, size = 'full' }: A
         </div>
         <div className="flex-1 flex flex-col items-center justify-center px-0.5">
           <span className="text-[8px] font-bold leading-[1.1] text-center line-clamp-2">{name}</span>
-          <span className="text-[7px] card-muted leading-none mt-0.5">${card.value}M</span>
+          <span className="text-[7px] card-muted leading-none mt-0.5">{money(card.value)}</span>
         </div>
       </CardBase>
     );

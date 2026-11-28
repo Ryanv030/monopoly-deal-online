@@ -2,6 +2,7 @@ import type { CSSProperties, ReactNode } from 'react';
 import Card from '../Card';
 import { colorDisplayNames } from '../../utils/colors';
 import type { Scene, TableCard } from './sceneData';
+import { money } from '../../utils/edition';
 
 const SMALL_W = 96;
 
@@ -106,7 +107,7 @@ function Bill({ amount }: { amount: number }) {
       <path d={pts.join(' ')} strokeWidth="2" strokeLinejoin="round" style={{ fill: 'var(--white)', stroke: 'var(--coral-light-7)' }} />
       <rect x="14" y="13" width="30" height="4" rx="2" style={{ fill: 'var(--coral-light-5)' }} />
       <rect x="14" y="21" width="20" height="4" rx="2" style={{ fill: 'var(--coral-light-5)' }} />
-      <text x="38" y="56" textAnchor="middle" fontFamily="Inter, sans-serif" fontWeight="800" fontSize="22" style={{ fill: 'var(--coral-light-11)' }}>${amount}M</text>
+      <text x="38" y="56" textAnchor="middle" fontFamily="Inter, sans-serif" fontWeight="800" fontSize="22" style={{ fill: 'var(--coral-light-11)' }}>{money(amount)}</text>
       <line x1="12" y1="66" x2="64" y2="66" strokeWidth="2" strokeDasharray="4 3" style={{ stroke: 'var(--coral-light-7)' }} />
       <rect x="20" y="73" width="36" height="4" rx="2" style={{ fill: 'var(--coral-light-5)' }} />
     </svg>
@@ -232,7 +233,7 @@ export function Stage({ scene }: { scene: Scene }): ReactNode {
                 '--t0': 1.12 + i * 0.06,
               } as CSSProperties}
             >
-              <div className="cf-coin">${scene.amount}M</div>
+              <div className="cf-coin">{money(scene.amount)}</div>
             </div>
           ))}
           {rel.map((r, i) => (
@@ -262,7 +263,7 @@ export function Stage({ scene }: { scene: Scene }): ReactNode {
                 '--t0': 1.1 + i * 0.08,
               } as CSSProperties}
             >
-              <div className="cf-sway"><Balloon color={BALLOON_COLORS[i]} /><div className="cf-tag">${scene.amount}M</div></div>
+              <div className="cf-sway"><Balloon color={BALLOON_COLORS[i]} /><div className="cf-tag">{money(scene.amount)}</div></div>
             </div>
           ))}
           <div className="cf-from">from {n > 1 ? 'everyone' : scene.payers[0]}</div>

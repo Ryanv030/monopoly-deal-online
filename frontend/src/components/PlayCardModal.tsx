@@ -13,6 +13,7 @@ import { ActionType, RentType, PropertyColor as Colors } from '../../../shared/t
 import { PROPERTY_SET_SIZES, buildingRentBonus } from '../../../shared/cards';
 import { colorDisplayNames, setVar } from '../utils/colors';
 import { playModeFor } from '../utils/playChoice';
+import { money, currency } from '../utils/edition';
 
 interface PlayCardModalProps {
   card: AnyCard;
@@ -98,8 +99,8 @@ export default function PlayCardModal({
       canConfirm = !!setId;
       if (buildableSets.length === 0) {
         nothingToDo = isHotel
-          ? 'A hotel needs a full set that already has a house (not Railroad or Utility).'
-          : 'A house needs a full set without one (not Railroad or Utility).';
+          ? `A hotel needs a full set that already has a house (not ${colorDisplayNames.RAILROAD} or Utility).`
+          : `A house needs a full set without one (not ${colorDisplayNames.RAILROAD} or Utility).`;
       }
       break;
   }
@@ -130,7 +131,7 @@ export default function PlayCardModal({
             <span className="min-w-0">
               <span className="block truncate">{o.name}</span>
               <span className="block text-xs font-normal text-[var(--felt-light-11)]">
-                Bank ${o.bankValue}M · {o.propertySets.filter(s => s.isComplete).length} full sets
+                Bank {money(o.bankValue)} · {o.propertySets.filter(s => s.isComplete).length} full sets
               </span>
             </span>
           </button>
@@ -142,14 +143,14 @@ export default function PlayCardModal({
   const titles = {
     wildcard: ['Play a wildcard', 'Which colour is it?'],
     rent: ['Collect rent', isWildRent ? 'Pick a colour and who pays.' : 'Every other player pays.'],
-    'debt-collector': ['Debt Collector', 'One player pays you $5M.'],
+    'debt-collector': ['Debt Collector', `One player pays you ${money(5)}.`],
     building: [isHotel ? 'Build a hotel' : 'Build a house', 'Pick the set it goes on.'],
   }[mode];
 
   const buttonLabel = {
     wildcard: 'Play wildcard',
     rent: confirmFollows ? 'Next' : 'Charge rent',
-    'debt-collector': confirmFollows ? 'Next' : 'Collect $5M',
+    'debt-collector': confirmFollows ? 'Next' : `Collect ${money(5)}`,
     building: isHotel ? 'Build hotel' : 'Build house',
   }[mode];
 
@@ -198,7 +199,7 @@ export default function PlayCardModal({
                     <button key={c} type="button" className="ui-choice min-w-[9rem]" aria-pressed={color === c} onClick={() => setColor(c)}>
                       {swatch(c)}
                       {colorDisplayNames[c]}
-                      <span className="ml-auto tabular-nums">${doubled ? amount * 2 : amount}M</span>
+                      <span className="ml-auto tabular-nums">{money(doubled ? amount * 2 : amount)}</span>
                     </button>
                   ))}
                 </div>
@@ -225,7 +226,7 @@ export default function PlayCardModal({
               </>
             )}
 
-            {mode === 'debt-collector' && playerPicker('Who pays you $5M?')}
+            {mode === 'debt-collector' && playerPicker(`Who pays you ${money(5)}?`)}
 
             {mode === 'building' && (
               <div className="flex flex-wrap gap-2 mt-3">
@@ -235,7 +236,7 @@ export default function PlayCardModal({
                     <span>
                       <span className="block">{colorDisplayNames[set.color]}</span>
                       <span className="block text-xs font-normal text-[var(--felt-light-11)]">
-                        Rent ${set.rentValue}M → ${
+                        Rent {money(set.rentValue)} → {currency()}{
                           set.rentValue
                           - buildingRentBonus(set, set.isComplete)
                           + buildingRentBonus({ hasHouse: true, hasHotel: isHotel || set.hasHotel }, true)

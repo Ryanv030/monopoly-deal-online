@@ -1,5 +1,6 @@
 import type { CSSProperties } from 'react';
 import type { ActionType } from '../../../../../shared/types';
+import { currency } from '../../../utils/edition';
 
 export type CardSize = 'tiny' | 'small' | 'full';
 
@@ -34,4 +35,4 @@ export const roleVars = (role: ActionRole) =>
   Object.fromEntries([3, 5, 7, 9, 10, 11, 12].map(n => [`--a${n}`, `var(--action-${role}-${n})`])) as CSSProperties;
 
 /** "$1 · $2 · $4M" */
-export const rentLadder = (values: number[]) => `$${values.join(' · $')}M`;
+export const rentLadder = (values: number[]) => `${currency()}${values.join(` · ${currency()}`)}M`;

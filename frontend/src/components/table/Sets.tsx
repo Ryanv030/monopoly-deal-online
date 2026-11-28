@@ -9,6 +9,7 @@ import { colorDisplayNames, setVar } from '../../utils/colors';
 
 
 import type { SetLook } from './setCards';
+import { money } from '../../utils/edition';
 
 /** A set as a stack of cards, each one showing its top edge. */
 export function SetStack({
@@ -59,18 +60,18 @@ export function SetStack({
         <div
           className="rt-set-face"
           style={{ top: (cards.length - 1) * step + (cards[cards.length - 1].type === CardType.PROPERTY_WILDCARD ? 24 : 30), zIndex: cards.length }}
-          title={`Rent $${set.rentValue}M. The cards are worth $${worth}M if paid away.`}
+          title={`Rent ${money(set.rentValue)}. The cards are worth ${money(worth)} if paid away.`}
         >
-          <b>${set.rentValue}M</b>
+          <b>{money(set.rentValue)}</b>
           <span className="lbl">rent</span>
           <Pips color={set.color} total={set.maxSize} filled={Math.min(set.properties.length, set.maxSize)} size={4} />
-          <span className="worth">worth ${worth}M</span>
+          <span className="worth">worth {money(worth)}</span>
         </div>
       )}
       {size === 'tiny' ? (
         tag && <span className={`rt-set-tag ${set.isComplete ? 'is-full' : ''}`}>{tag}</span>
       ) : (
-        <span className={`rt-set-tag ${set.isComplete ? 'is-full' : ''}`} title={`Rent $${set.rentValue}M`}>
+        <span className={`rt-set-tag ${set.isComplete ? 'is-full' : ''}`} title={`Rent ${money(set.rentValue)}`}>
           {tag ? `${tag} · ` : ''}{tag ? '' : 'Rent '}${set.rentValue}M
         </span>
       )}
@@ -109,7 +110,7 @@ export function OpenSetPanel({
         <span className="ui-swatch" style={{ background: setVar(set.color) }} />
         <strong>{colorDisplayNames[set.color]}</strong>
         <span>· {set.properties.length} of {set.maxSize}{set.isComplete ? ' · full set' : ''}</span>
-        <span className="rent">Rent ${set.rentValue}M</span>
+        <span className="rent">Rent {money(set.rentValue)}</span>
         <button type="button" className="rt-openset-close" aria-label="Close" onClick={onClose}>×</button>
       </div>
       <div className="rt-openset-cards">
@@ -174,7 +175,7 @@ export function Seat({
         <span className="min-w-0">
           <span className="rt-chip-name block">{player.name}</span>
           <span className="rt-chip-sub block">
-            {away ? 'Away · ' : ''}{player.handCount} card{player.handCount === 1 ? '' : 's'} · ${player.bankValue}M · {full} set{full === 1 ? '' : 's'}
+            {away ? 'Away · ' : ''}{player.handCount} card{player.handCount === 1 ? '' : 's'} · {money(player.bankValue)} · {full} set{full === 1 ? '' : 's'}
           </span>
         </span>
         {deciding ? <span className="ui-badge">Deciding</span> : isTurn ? <span className="ui-badge">Turn</span> : null}
@@ -241,8 +242,8 @@ function HandBacks({ count }: { count: number }) {
 function MiniBank({ cards, total }: { cards: AnyCard[]; total: number }) {
   const step = cards.length > 1 ? Math.min(14, 70 / (cards.length - 1)) : 0; // keep in step with bankW in Seat
   return (
-    <div className="rt-minibank" title={`Bank: ${cards.map(c => `$${c.value}M`).join(', ')}`}>
-      <span className="rt-minibank-head">Bank <b>${total}M</b></span>
+    <div className="rt-minibank" title={`Bank: ${cards.map(c => `${money(c.value)}`).join(', ')}`}>
+      <span className="rt-minibank-head">Bank <b>{money(total)}</b></span>
       <div className="rt-minibank-fan" style={{ width: 64 + step * (cards.length - 1) }}>
         {cards.map((c, i) => (
           <div key={c.id} style={{ left: i * step, zIndex: i }}>

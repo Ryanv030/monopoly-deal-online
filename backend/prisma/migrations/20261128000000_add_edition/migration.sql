@@ -1,0 +1,2 @@
+-- AlterTable
+ALTER TABLE "Game" ADD COLUMN "edition" TEXT NOT NULL DEFAULT 'US';

@@ -64,6 +64,7 @@ model Game {
   turnNumber      Int         @default(0)
   actionsLeft     Int         @default(3)
   cardsDrawnThisTurn Boolean  @default(false)
+  edition         String      @default("US") // Which country's cards: US or UK
   createdAt       DateTime    @default(now())
   updatedAt       DateTime    @updatedAt
   

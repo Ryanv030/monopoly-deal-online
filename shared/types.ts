@@ -132,6 +132,8 @@ export interface GameState {
   log: string[];
   // The most recent actions to end, newest last
   finishedActions: FinishedAction[];
+  // Which country's cards the game uses. The host picks it in the lobby.
+  edition: 'US' | 'UK';
 }
 
 export interface PlayerGameView extends GameState {

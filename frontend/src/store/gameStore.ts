@@ -13,6 +13,8 @@ import type {
   ActionResponse,
   PropertyColor,
 } from '../../../shared/types';
+import type { Edition } from '../../../shared/edition';
+import { setEdition } from '../utils/edition';
 
 const MAX_LOG_LINES = 30;
 
@@ -88,6 +90,8 @@ interface GameStore {
   joinRoom: (roomCode: string, playerName: string) => Promise<void>;
   attemptReconnect: (roomCode: string, playerId: string, playerName: string) => Promise<void>;
   startGame: () => void;
+  /** Host only, in the lobby: play with US or UK cards. */
+  chooseEdition: (edition: Edition) => void;
   drawCards: () => void;
   playCard: (data: PlayCardData, label?: { title: string; sub: string; extra?: TurnPlay }) => void;
   /** After a game ends: deal a new one in the same room, with the same players. */
@@ -364,6 +368,10 @@ export const useGameStore = create<GameStore>((set, get) => ({
     
     socket.emit('start-game');
   },
+
+  chooseEdition: (edition: Edition) => {
+    get().socket?.emit('set-edition', edition);
+  },
   
   drawCards: () => {
     const { socket, isDrawing } = get();
@@ -482,3 +490,7 @@ export const useGameStore = create<GameStore>((set, get) => ({
     set({ lastError: null });
   },
 }));
+
+// Card names arrive already in the edition; money and the railroad set's name
+// are drawn from it, so it is kept up to date before anything renders.
+useGameStore.subscribe(state => setEdition(state.gameState?.edition ?? 'US'));

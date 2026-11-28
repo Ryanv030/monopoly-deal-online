@@ -38,6 +38,7 @@ import type {
   PropertySet,
   PropertyWildcard,
 } from '../../../shared/types';
+import { money } from '../utils/edition';
 
 const DESIGN_W = 1440;
 const DESIGN_H = 900;
@@ -290,9 +291,9 @@ export default function GamePage() {
       // Double The Rent always goes out with a rent card, in one go
       const rents = hand.filter(c => c.type === CardType.RENT);
       if (rents.length === 0) {
-        setDoubleHelp({ reason: 'Double The Rent doubles a rent card, and you have no rent card in your hand. You can bank it as $1M instead.' });
+        setDoubleHelp({ reason: `Double The Rent doubles a rent card, and you have no rent card in your hand. You can bank it as ${money(1)} instead.` });
       } else if (actionsLeft < 2) {
-        setDoubleHelp({ reason: 'Double The Rent and a rent card are played together and use 2 plays. You have 1 play left. You can bank it as $1M instead.' });
+        setDoubleHelp({ reason: `Double The Rent and a rent card are played together and use 2 plays. You have 1 play left. You can bank it as ${money(1)} instead.` });
       } else if (rents.length === 1) {
         setStartDoubled(true);
         setChoiceCard(rents[0]);
@@ -702,7 +703,7 @@ export default function GamePage() {
       )}
       {canPlay && (bankable || selectedCard?.type === CardType.MONEY) && selectedCard && (
         <button type="button" className="ui-btn ui-btn-dark" onClick={() => bankCard(selectedCard)}>
-          Bank ${selectedCard.value}M
+          Bank {money(selectedCard.value)}
         </button>
       )}
       {isMyTurn && drawn && discarding && actionsLeft > 0 && (

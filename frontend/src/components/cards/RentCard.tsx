@@ -4,6 +4,7 @@ import { Coin, ColourRing, Footer } from './shared/parts';
 import { RentType } from '../../../../shared/types';
 import type { RentCard as RentCardType } from '../../../../shared/types';
 import { SET_COLORS, colorDisplayNames } from '../../utils/colors';
+import { money } from '../../utils/edition';
 
 interface RentCardProps {
   card: RentCardType;
@@ -28,7 +29,7 @@ export default function RentCard({ card, onClick, selected, size = 'full' }: Ren
           <ColourRing colors={colors} size={38} stroke={7}>
             <span className="text-[8px] font-bold">Rent</span>
           </ColourRing>
-          <span className="text-[8px] card-muted leading-none">${card.value}M</span>
+          <span className="text-[8px] card-muted leading-none">{money(card.value)}</span>
         </div>
       </CardBase>
     );

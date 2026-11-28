@@ -1166,7 +1166,7 @@ describe('Payment System', () => {
 
     await expect(
       engine.resolvePayment(debtorId, creditorId, 5, ['wildcard-0'])
-    ).rejects.toThrow('Cannot use multi-color wildcards ($0 value) for payment');
+    ).rejects.toThrow('Cannot use multi-color wildcards for payment: they have no money value');
   });
 
   it('should return no payment if debtor has nothing on table', async () => {
