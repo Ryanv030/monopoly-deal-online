@@ -47,7 +47,9 @@ export default function LobbyPage() {
 
   return (
     <div className="lp">
-      <SiteHeader />
+      <SiteHeader>
+        <a href="/how-to-play" target="_blank" rel="noreferrer">How to play</a>
+      </SiteHeader>
       <main className="lb-main">
         <div className="ui-pane lb-pane">
           <span className="ui-eyebrow">Lobby</span>

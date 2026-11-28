@@ -73,7 +73,7 @@ export default function LandingPage({ prefilledRoomCode }: LandingPageProps) {
   return (
     <div className="lp">
       <SiteHeader>
-        <a href="#how">How to play</a>
+        <a href="/how-to-play">How to play</a>
         <a href={REPO_URL} target="_blank" rel="noreferrer">GitHub</a>
       </SiteHeader>
 
@@ -169,6 +169,7 @@ export default function LandingPage({ prefilledRoomCode }: LandingPageProps) {
               <li key={text} className="lp-chip"><span style={{ background: dot }} />{text}</li>
             ))}
           </ul>
+          <a href="/how-to-play" className="lp-more">Read the full rules</a>
           <p className="lp-foot">
             A fan project. Not affiliated with or endorsed by Hasbro, which owns Monopoly and Monopoly Deal.
           </p>

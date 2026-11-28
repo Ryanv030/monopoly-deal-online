@@ -58,6 +58,8 @@
 }
 .rt-brand b { font-size: 20px; font-weight: 700; color: var(--emerald-dark-11); letter-spacing: -0.01em; }
 .rt-sound { cursor: pointer; border: 0; }
+.rt-rules { text-decoration: none; }
+.rt-rules:hover, .rt-sound:hover { color: var(--felt-dark-12); }
 .rt-sound[aria-pressed="false"] { opacity: 0.6; }
 .rt-room {
   font-size: 12px;

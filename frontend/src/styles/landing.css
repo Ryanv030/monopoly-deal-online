@@ -206,6 +206,14 @@
   font-weight: 600;
 }
 .lp-chip span { width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0; }
+.lp-more {
+  display: inline-block;
+  margin-top: 24px;
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--emerald-light-11);
+}
+.lp-more::after { content: " →"; }
 .lp-foot { margin-top: 40px; font-size: 12.5px; line-height: 1.5; color: var(--felt-light-9); }
 
 /* ---------- narrower windows: the table moves under the form ---------- */

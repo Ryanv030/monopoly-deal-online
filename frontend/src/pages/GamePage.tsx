@@ -796,6 +796,7 @@ export default function GamePage() {
             >
               {sound ? 'Sound on' : 'Sound off'}
             </button>
+            <a href={`/how-to-play?cards=${gameState.edition ?? 'US'}`} target="_blank" rel="noreferrer" className="rt-room rt-rules">Rules</a>
           </header>
 
           {lastError && <div className="rt-toast" role="alert">{lastError}</div>}

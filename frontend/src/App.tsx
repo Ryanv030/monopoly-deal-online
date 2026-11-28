@@ -12,6 +12,7 @@ import LandingPage from './pages/LandingPage';
 import LobbyPage from './pages/LobbyPage';
 import GamePage from './pages/GamePage';
 import CardGalleryPage from './pages/CardGalleryPage';
+import HowToPlayPage from './pages/HowToPlayPage';
 
 // This component handles the game route with room code parameter
 function GameContainer() {
@@ -197,6 +198,7 @@ function AppRouter() {
   return (
     <Routes>
       <Route path="/" element={<LandingPageWrapper />} />
+      <Route path="/how-to-play" element={<HowToPlayPage />} />
       <Route path="/game/:roomCode" element={<GameContainer />} />
       {import.meta.env.DEV && <Route path="/dev/cards" element={<CardGalleryPage />} />}
       <Route path="*" element={<Navigate to="/" replace />} />
