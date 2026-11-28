@@ -11,9 +11,9 @@ export interface TableCard {
 
 /** What a confirm pane shows. One kind per action that reaches another player. */
 export type Scene =
-  | { kind: 'sly'; action: AnyCard; target: TableCard; fromName: string; setColor: PropertyColor }
-  | { kind: 'fd'; action: AnyCard; mine: TableCard; theirs: TableCard; theirName: string }
-  | { kind: 'db'; action: AnyCard; cards: TableCard[]; setColor: PropertyColor; fromName: string }
+  | { kind: 'sly'; action: AnyCard; target: TableCard; fromName: string; setColor: PropertyColor; against?: string }
+  | { kind: 'fd'; action: AnyCard; mine: TableCard; theirs: TableCard; theirName: string; against?: string }
+  | { kind: 'db'; action: AnyCard; cards: TableCard[]; setColor: PropertyColor; fromName: string; against?: string }
   | { kind: 'dc'; action: AnyCard; toName: string; amount: number }
   | { kind: 'rent'; action: AnyCard; payers: string[]; amount: number; color: PropertyColor; doubled: boolean; plays?: number }
   | { kind: 'bday'; action: AnyCard; payers: string[]; amount: number }
@@ -36,8 +36,35 @@ export function tableCardName({ card, activeColor }: TableCard) {
 export const nameList = (names: string[]) =>
   names.length <= 1 ? names[0] ?? '' : `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}`;
 
+/**
+ * The words for a steal or swap someone else played on me, shown as it
+ * happens. `against` is the name of the player who played it.
+ */
+function targetCopy(scene: Scene & { against?: string }) {
+  const by = scene.against ?? 'Someone';
+  const base = { title: '', body: '', button: '' };
+  switch (scene.kind) {
+    case 'sly': {
+      const name = tableCardName(scene.target);
+      return { ...base, c2: [`${by} played Sly Deal`, `${cap(name)} is making a run for it.`], c3: ['Swiped', `${cap(name)} went to ${by}.`] };
+    }
+    case 'fd': {
+      const lost = tableCardName(scene.mine);
+      const got = tableCardName(scene.theirs);
+      return { ...base, c2: [`${by} played Forced Deal`, `Your ${lost} and their ${got} are trading places.`], c3: ['Swapped', `You gave ${by} ${lost} and got ${got}.`] };
+    }
+    case 'db': {
+      const color = colorDisplayNames[scene.setColor].toLowerCase();
+      return { ...base, c2: [`${by} played Deal Breaker`, `Your whole ${color} set is getting sucked away.`], c3: ['Set gone', `Your full ${color} set went to ${by}.`] };
+    }
+    default:
+      return { ...base, c2: ['', ''], c3: ['', ''] };
+  }
+}
+
 /** The words for each step: the question, while it plays, and once it is sent. */
 export function sceneCopy(scene: Scene, playsLeft: number) {
+  if ('against' in scene && scene.against) return targetCopy(scene);
   const uses = playsLeft > 1 ? `Uses 1 of your ${playsLeft} plays.` : 'Uses your last play.';
   switch (scene.kind) {
     case 'sly': {

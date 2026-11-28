@@ -200,6 +200,24 @@ export interface FinishedAction {
   fromPlayerId: string;
   targetPlayerId: string;
   outcome: 'done' | 'blocked';
+  type?: PendingActionType;
+  /** A steal or swap that went through: the cards that changed hands */
+  moved?: MovedCards;
+}
+
+/** A card as it sat on the table, with the colour a wildcard was used as. */
+export interface MovedCard {
+  card: AnyCard;
+  activeColor?: PropertyColor;
+}
+
+export interface MovedCards {
+  /** From the target to the player who played the card */
+  taken: MovedCard[];
+  /** Forced Deal: from the player who played it to the target */
+  given?: MovedCard;
+  /** Deal Breaker: the colour of the set taken */
+  setColor?: PropertyColor;
 }
 
 export interface PaymentActionRequest {

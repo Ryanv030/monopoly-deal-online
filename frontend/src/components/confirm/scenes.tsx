@@ -197,7 +197,7 @@ export function Stage({ scene }: { scene: Scene }): ReactNode {
             ))}
           </div>
           <div className="cf-streaks"><i /><i /><i /></div>
-          <div className="cf-from">{scene.fromName}'s full {colorDisplayNames[scene.setColor].toLowerCase()} set</div>
+          <div className="cf-from">{scene.against ? 'Your' : `${scene.fromName}'s`} full {colorDisplayNames[scene.setColor].toLowerCase()} set</div>
           <Burst text="Whole set!" size={18} />
         </div>
       );

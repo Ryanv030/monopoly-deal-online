@@ -15,6 +15,8 @@ import {
   ActionCard,
   ActionResponse,
   FinishedAction,
+  MovedCard,
+  MovedCards,
 } from '../../../shared/types';
 import {
   PROPERTY_SET_SIZES,
@@ -76,6 +78,8 @@ export class GameEngine {
   private logBuffer: string[] = [];
   private history: string[] = [];
   private finished: FinishedAction[] = [];
+  /** Steals and swaps carried out, kept until the action is finished */
+  private moved: Map<string, MovedCards> = new Map();
   // The card being played, so the actions it starts can name it
   private playingCardId: string | null = null;
   private playerNames: Map<string, string> | null = null;
@@ -119,7 +123,10 @@ export class GameEngine {
       fromPlayerId: action.fromPlayerId,
       targetPlayerId: action.targetPlayerId,
       outcome,
+      type: action.type,
+      moved: outcome === 'done' ? this.moved.get(action.actionId) : undefined,
     });
+    this.moved.delete(action.actionId);
     if (this.finished.length > FINISHED_KEPT) this.finished.splice(0, this.finished.length - FINISHED_KEPT);
   }
 
@@ -1054,12 +1061,47 @@ export class GameEngine {
     }
 
     await this.executeSteal(action);
+    // It went through at once: the target is shown what moved all the same
+    if (this.playingCardId) action.cardId = this.playingCardId;
+    this.finish(action, 'done');
     return undefined;
+  }
+
+  /** A card on a player's table, as it sits there. */
+  private async tableCard(playerId: string, cardId: string | undefined): Promise<MovedCard | undefined> {
+    if (!cardId) return undefined;
+    for (const set of await this.getSets(playerId)) {
+      const card = [...set.properties, ...buildingCards(set)].find(c => c.id === cardId);
+      if (card) {
+        return { card, activeColor: card.type === CardType.PROPERTY_WILDCARD ? set.color : undefined };
+      }
+    }
+    return undefined;
+  }
+
+  /** What a steal is about to move, read before it moves. */
+  private async cardsToMove(action: PendingAction): Promise<MovedCards | undefined> {
+    if (action.type === 'deal-breaker') {
+      const set = (await this.getSets(action.targetPlayerId)).find(s => s.id === action.setId);
+      if (!set) return undefined;
+      return {
+        taken: [...set.properties, ...buildingCards(set)].map(card => ({
+          card,
+          activeColor: card.type === CardType.PROPERTY_WILDCARD ? set.color : undefined,
+        })),
+        setColor: set.color,
+      };
+    }
+    const taken = await this.tableCard(action.targetPlayerId, action.targetCardId);
+    if (!taken) return undefined;
+    const given = action.type === 'force-deal' ? await this.tableCard(action.fromPlayerId, action.myCardId) : undefined;
+    return { taken: [taken], given };
   }
 
   private async executeSteal(action: PendingAction) {
     const from = await this.nameOf(action.fromPlayerId);
     const target = await this.nameOf(action.targetPlayerId);
+    const moving = await this.cardsToMove(action);
 
     switch (action.type) {
       case 'sly-deal':
@@ -1082,6 +1124,7 @@ export class GameEngine {
       default:
         throw new Error('This action cannot be carried out');
     }
+    if (moving) this.moved.set(action.actionId, moving);
   }
 
   /**

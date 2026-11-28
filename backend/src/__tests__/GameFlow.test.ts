@@ -503,7 +503,7 @@ describe('Steals and Just Say No', () => {
     expect(db.game.actionsLeft).toBe(2);
     // p1 is told it was blocked, by the card that started it
     expect(engine.getFinishedActions()).toEqual([
-      { actionId, cardId: 'sly', fromPlayerId: 'p1', targetPlayerId: 'p2', outcome: 'blocked' },
+      { actionId, cardId: 'sly', fromPlayerId: 'p1', targetPlayerId: 'p2', outcome: 'blocked', type: 'sly-deal', moved: undefined },
     ]);
   });
 
@@ -614,6 +614,11 @@ describe('Steals and Just Say No', () => {
 
     expect(db.sets.p1.map(s => ids(s.properties))).toEqual([['b2']]);
     expect(db.sets.p2.map(s => ids(s.properties))).toEqual([['g1', 'g2', 'g3'], ['br1']]);
+    // p2 had no Just Say No, so it went through at once; p2 is shown what moved
+    const [swap] = engine.getFinishedActions();
+    expect(swap).toMatchObject({ cardId: 'force-1', type: 'force-deal', outcome: 'done', targetPlayerId: 'p2' });
+    expect(swap.moved?.taken.map(m => m.card.id)).toEqual(['b2']);
+    expect(swap.moved?.given?.card.id).toBe('br1');
   });
 
   it('takes a whole set with Deal Breaker and finds the winner', async () => {

@@ -40,6 +40,21 @@ import type {
 } from '../../../shared/types';
 import { money } from '../utils/edition';
 
+/** The scene for a steal or swap played on me, from my side of the table. */
+function hitScene(f: FinishedAction, by: string): Scene {
+  const moved = f.moved!;
+  const action = cardForAction(f.type === 'sly-deal' ? 'Sly Deal' : f.type === 'force-deal' ? 'Forced Deal' : 'Deal Breaker');
+  if (f.type === 'deal-breaker') {
+    return { kind: 'db', action, cards: moved.taken, setColor: moved.setColor ?? moved.taken[0].activeColor ?? 'BROWN', fromName: 'you', against: by };
+  }
+  if (f.type === 'force-deal' && moved.given) {
+    return { kind: 'fd', action, mine: moved.taken[0], theirs: moved.given, theirName: by, against: by };
+  }
+  const taken = moved.taken[0];
+  const color = taken.activeColor ?? ('color' in taken.card ? (taken.card as { color: PropertySet['color'] }).color : 'BROWN');
+  return { kind: 'sly', action, target: taken, fromName: 'you', setColor: color, against: by };
+}
+
 const DESIGN_W = 1440;
 const DESIGN_H = 900;
 const HAND_LIMIT = 7;
@@ -179,6 +194,40 @@ export default function GamePage() {
   const mustDiscard = isMyTurn && discarding && hand.length > HAND_LIMIT;
   const deciding = new Set(pending.map(a => a.awaitingPlayerId));
   const iHaveJustSayNo = hand.some(c => isAction(c, ActionType.JUST_SAY_NO));
+
+  // --- a steal or swap that went through against me: show what moved ---
+  // Without this the cards just change on the table when I held no Just Say No.
+  const seenFinished = useRef<Set<string> | null>(null);
+  const [hits, setHits] = useState<Scene[]>([]);
+  useEffect(() => {
+    if (!gameState) return;
+    if (!seenFinished.current) {
+      // What had already happened when the page opened is old news
+      seenFinished.current = new Set(finished.map(f => f.actionId));
+      return;
+    }
+    const seen = seenFinished.current;
+    const fresh = finished.filter(f => !seen.has(f.actionId));
+    fresh.forEach(f => seen.add(f.actionId));
+    const mine = fresh.filter(f => f.outcome === 'done' && f.targetPlayerId === me && f.moved && f.moved.taken.length > 0);
+    if (mine.length === 0) return;
+    setHits(h => [...h, ...mine.map(f => hitScene(f, nameOf(f.fromPlayerId)))]);
+    // The card I got in a Forced Deal is marked where it landed
+    const landed = mine
+      .map(f => f.moved?.given && mySets.find(s => s.properties.some(c => c.id === f.moved!.given!.card.id))?.id)
+      .filter((id): id is string => !!id);
+    if (landed.length) {
+      setNewSetIds(ids => [...ids, ...landed]);
+      setTimeout(() => setNewSetIds(ids => ids.filter(id => !landed.includes(id))), 8000);
+    }
+  }, [gameState, finished, me, mySets, nameOf]);
+
+  // One at a time, and never over a question I have to answer
+  useEffect(() => {
+    if (hits.length === 0 || confirming || myPrompt) return;
+    setConfirming({ scene: hits[0], mode: 'play', hideSkip: true });
+    setHits(h => h.slice(1));
+  }, [hits, confirming, myPrompt]);
 
   // --- following my actions to the end, for This turn and the NEW label ---
   useEffect(() => {
