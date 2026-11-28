@@ -2,6 +2,8 @@
 
 Play the Monopoly Deal card game in the browser with 2 to 5 friends. One person makes a room, shares the code, and everyone plays at a round table in real time.
 
+**Play it now: https://monopoly-deal-online-amber.vercel.app** (no sign-up; make a room and send friends the code)
+
 > A fan project. It isn't affiliated with or endorsed by Hasbro, which owns Monopoly and Monopoly Deal. All card art in this repo is original.
 
 ## What's in it
