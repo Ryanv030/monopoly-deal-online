@@ -71,6 +71,25 @@
   letter-spacing: 0.04em;
 }
 
+/* The running score for this group of players, opposite the brand */
+.rt-score {
+  position: absolute;
+  z-index: 15;
+  right: 32px;
+  top: 24px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.rt-score-title { font-size: 10.5px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: var(--emerald-dark-11); margin-right: 2px; }
+.rt-score-chip { display: inline-flex; align-items: baseline; gap: 7px; letter-spacing: 0; }
+.rt-score-name { max-width: 110px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rt-score-chip b { font-size: 13px; font-weight: 700; color: var(--felt-dark-12); font-variant-numeric: tabular-nums; }
+/* The same score in the game over dialog, where the table behind is dimmed */
+.rt-score-line { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: center; gap: 4px 14px; margin: 12px 0 10px; }
+.rt-score-line span:first-child { font-size: 10.5px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; }
+.rt-score-line b { color: var(--felt-light-12); }
+
 /* ---------- panes: one white treatment for every pane and chip ---------- */
 .ui-pane {
   background: var(--white);

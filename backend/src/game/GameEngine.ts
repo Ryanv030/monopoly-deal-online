@@ -27,6 +27,7 @@ import {
 } from '../../../shared/cards';
 import { colorName, moneyText } from '../../../shared/edition';
 import type { Edition } from '../../../shared/edition';
+import { nameKey, tableKey } from './tally';
 
 type TableCard = PropertyCard | PropertyWildcard;
 
@@ -1841,13 +1842,16 @@ export class GameEngine {
       // Win requires 3 complete sets of DIFFERENT colors
       const uniqueCompleteColors = new Set(completeSets.map(s => s.color));
       if (uniqueCompleteColors.size >= 3) {
-        await this.prisma.game.update({
-          where: { id: this.gameId },
+        // Only where no winner is set yet, so a win is never counted twice
+        const won = await this.prisma.game.updateMany({
+          where: { id: this.gameId, winnerId: null },
           data: {
             winnerId: player.id,
             status: 'COMPLETED',
           },
         });
+        if (won.count === 0) return null;
+        await this.recordWin(player.name, game.players.map(p => p.name));
 
         this.pendingActions.clear();
         this.doubleRentActive = false;
@@ -1859,5 +1863,21 @@ export class GameEngine {
     }
 
     return null;
+  }
+
+  /**
+   * Adds the win to the group's running score. The game is already over by
+   * now, so a failure here is logged and the game carries on.
+   */
+  private async recordWin(winnerName: string, playerNames: string[]) {
+    try {
+      const key = tableKey(playerNames);
+      if (!key) return;
+      await this.prisma.gameResult.create({
+        data: { tableKey: key, winnerKey: nameKey(winnerName) },
+      });
+    } catch (error) {
+      console.error('Could not save the win to the score:', error);
+    }
   }
 }

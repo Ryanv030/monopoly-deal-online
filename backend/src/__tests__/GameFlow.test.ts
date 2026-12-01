@@ -48,6 +48,7 @@ function createGame(seed: Seed = {}) {
       pendingState: null as unknown,
     },
     players: playerIds.map((id, position) => ({ id, name: id.toUpperCase(), position })),
+    results: [] as { tableKey: string; winnerKey: string }[],
     hands: {} as Record<string, AnyCard[]>,
     banks: {} as Record<string, AnyCard[]>,
     sets: {} as Record<string, PropertySet[]>,
@@ -71,6 +72,17 @@ function createGame(seed: Seed = {}) {
       }),
       update: async ({ data }: any) => {
         Object.assign(db.game, data);
+        return {};
+      },
+      updateMany: async ({ where, data }: any) => {
+        if (where.winnerId === null && db.game.winnerId) return { count: 0 };
+        Object.assign(db.game, data);
+        return { count: 1 };
+      },
+    },
+    gameResult: {
+      create: async ({ data }: any) => {
+        db.results.push(clone(data));
         return {};
       },
     },
@@ -647,9 +659,12 @@ describe('Steals and Just Say No', () => {
     expect(db.sets.p1[2].hasHouse).toBe(true);
     expect(await engine.checkWinner()).toBe('p1');
     expect(db.game.status).toBe('COMPLETED');
+    // The win goes on the group's score, under the names at the table
+    expect(db.results).toEqual([{ tableKey: 'p1\np2\np3', winnerKey: 'p1' }]);
 
-    // The game is over: no more moves, and the win is only announced once
+    // The game is over: no more moves, and the win is only announced and counted once
     expect(await engine.checkWinner()).toBeNull();
+    expect(db.results).toHaveLength(1);
     await expect(engine.endTurn('p1')).rejects.toThrow('The game is over');
   });
 });

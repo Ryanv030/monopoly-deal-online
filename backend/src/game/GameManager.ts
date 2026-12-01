@@ -13,6 +13,7 @@ import { createDeck } from '../../../shared/cards';
 import { isEdition, localiseDeck } from '../../../shared/edition';
 import type { Edition } from '../../../shared/edition';
 import { GameEngine } from './GameEngine';
+import { nameKey, tableKey } from './tally';
 
 // How long a player has to be gone before the others may move on without them
 const SKIP_GRACE_MS = Number(process.env.SKIP_GRACE_MS ?? 15000);
@@ -30,6 +31,9 @@ export class GameManager {
   // before this server started.
   private disconnectedAt: Map<string, number> = new Map();
   private startedAt = Date.now();
+  // Games won so far by each name, for each group of players that was looked
+  // up. Emptied whenever a game is won, so it never shows an old score.
+  private scores: Map<string, Promise<Map<string, number>>> = new Map();
 
   constructor(prisma: PrismaClient, io: Server) {
     this.prisma = prisma;
@@ -89,7 +93,36 @@ export class GameManager {
     for (const [playerId, at] of this.disconnectedAt) {
       if (now - at > 7 * DAY_MS) this.disconnectedAt.delete(playerId);
     }
+    this.scores.clear();
     return deleted;
+  }
+
+  /**
+   * How many games each player at the table has won against this same group,
+   * by player id. The group is recognised by its names, so the score carries
+   * over to a new room. Nothing is returned when it can't be worked out; the
+   * game goes on without it.
+   */
+  private async winsFor(players: { id: string; name: string }[]): Promise<Record<string, number> | undefined> {
+    const key = tableKey(players.map(p => p.name));
+    if (!key) return undefined;
+
+    let score = this.scores.get(key);
+    if (!score) {
+      score = this.prisma.gameResult
+        .groupBy({ by: ['winnerKey'], where: { tableKey: key }, _count: { _all: true } })
+        .then(rows => new Map(rows.map(row => [row.winnerKey, row._count._all])));
+      this.scores.set(key, score);
+    }
+
+    try {
+      const wins = await score;
+      return Object.fromEntries(players.map(p => [p.id, wins.get(nameKey(p.name)) ?? 0]));
+    } catch (error) {
+      if (this.scores.get(key) === score) this.scores.delete(key);
+      console.error('Could not load the score:', error);
+      return undefined;
+    }
   }
 
   /**
@@ -516,6 +549,8 @@ export class GameManager {
     
     const currentPlayerIndex = game.players.findIndex(p => p.id === game.currentPlayerId);
     const engine = game.status === 'WAITING' ? undefined : await this.getEngine(roomCode);
+    // In the lobby the group is still gathering, so there is no score yet
+    const wins = game.status === 'WAITING' ? undefined : await this.winsFor(game.players);
 
     return {
       roomCode,
@@ -534,6 +569,7 @@ export class GameManager {
       doubleRentActive: engine?.isDoubleRentActive() ?? false,
       log: engine?.getLog() ?? [],
       edition: editionOf(game),
+      wins,
       myHand: (player.hand?.cards as unknown as AnyCard[]) || [],
       myBank: (player.bank?.cards as unknown as AnyCard[]) || [],
       myProperties: (player.properties?.propertySets as unknown as PropertySet[]) || [],
@@ -546,7 +582,10 @@ export class GameManager {
       return null;
     }
 
-    return await engine.checkWinner();
+    const winnerId = await engine.checkWinner();
+    // The score just changed; the next look reads it fresh
+    if (winnerId) this.scores.clear();
+    return winnerId;
   }
   
   async getPlayersInRoom(roomCode: string) {

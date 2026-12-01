@@ -134,6 +134,10 @@ export interface GameState {
   finishedActions: FinishedAction[];
   // Which country's cards the game uses. The host picks it in the lobby.
   edition: 'US' | 'UK';
+  // Games each player has won against this same group of players, by player
+  // id. The group is recognised by its names, so the score follows it from
+  // room to room. Missing in the lobby, and when two players share a name.
+  wins?: Record<string, number>;
 }
 
 export interface PlayerGameView extends GameState {

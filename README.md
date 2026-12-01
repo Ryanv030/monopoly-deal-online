@@ -12,6 +12,7 @@ Play the Monopoly Deal card game in the browser with 2 to 5 friends. One person 
 - **US or UK cards**: the host picks in the lobby. UK games use the London board, call the railroads stations, and show money as plain `3M`.
 - **Saved games**: every game lives in Postgres. A server restart or a closed tab doesn't lose it, and players rejoin their seat with a refresh.
 - **A table you can read**: each opponent's sets show the rent they charge and what their cards are worth. Steals and swaps play out as short animations for both players, and a game log you can move around records every play.
+- **A running score**: the table shows how many games each player has won against the same group. Players are recognised by their names, so the score follows a group from room to room as long as everyone types the same name.
 - **Small comforts**: drag your hand into any order, a chime when your turn comes round, a random first player, and one click to play again.
 
 ## Run it locally
@@ -90,7 +91,7 @@ The live game runs the frontend on Vercel and the server and database on Railway
 - **Frontend**: build `frontend/` and set `VITE_BACKEND_URL` to the server's address.
 - **Server**: from the repo root, `npm run build` then `npm start`. Set `DATABASE_URL`, and `CLIENT_URL` to the frontend's address (several addresses can be listed with commas). `npm start` applies any new database changes before the server starts.
 
-Anyone who can reach your server can make rooms on it, and there is no sign-in. The server has limits so one person or script can't run up your bill: limits on connections per network, rooms per hour, join tries per minute, and how fast and how much each connection can send. The defaults are in `backend/src/abuse.ts`, and each one can be changed with an environment variable (`MAX_ROOMS_PER_IP` and others). It also deletes games nobody is at any more: lobbies and finished games after a day, and games in progress after a week. Set a spending limit with your host as well.
+Anyone who can reach your server can make rooms on it, and there is no sign-in. The server has limits so one person or script can't run up your bill: limits on connections per network, rooms per hour, join tries per minute, and how fast and how much each connection can send. The defaults are in `backend/src/abuse.ts`, and each one can be changed with an environment variable (`MAX_ROOMS_PER_IP` and others). It also deletes games nobody is at any more: lobbies and finished games after a day, and games in progress after a week. The running score is kept: one small row for each finished game, holding the names at the table and who won. Set a spending limit with your host as well.
 
 ### Page titles and share previews
 

@@ -657,6 +657,9 @@ export default function GamePage() {
   }
 
   const winner = players.find(p => p.id === gameState.winnerId);
+  // The running score for this group of players, in seat order
+  const wins = gameState.wins;
+  const score = wins ? players.map(p => ({ id: p.id, name: p.name, wins: wins[p.id] ?? 0 })) : null;
   const current = players.find(p => p.id === gameState.currentPlayerId);
   const promptIsPayment = !!myPrompt && myPrompt.type === 'payment' && myPrompt.targetPlayerId === me;
   const holdingUpGame = gameOver
@@ -800,7 +803,19 @@ export default function GamePage() {
             <a href={`/how-to-play?cards=${gameState.edition ?? 'US'}`} target="_blank" rel="noreferrer" className="rt-room rt-rules">Rules</a>
           </header>
 
-          {lastError && <div className="rt-toast" role="alert">{lastError}</div>}
+          {score && (
+            <aside className="rt-score" aria-label="Games won by these players">
+              <span className="rt-score-title">Games won</span>
+              {score.map(s => (
+                <span key={s.id} className="rt-room rt-score-chip" title={`${s.name}: ${s.wins} won`}>
+                  <span className="rt-score-name">{s.name}</span>
+                  <b>{s.wins}</b>
+                </span>
+              ))}
+            </aside>
+          )}
+
+          {lastError &&<div className="rt-toast" role="alert">{lastError}</div>}
 
           {holdingUpGame.length > 0 && (
             <div className="rt-alerts">
@@ -1028,6 +1043,12 @@ export default function GamePage() {
               </div>
             )}
             <p>3 full property sets.</p>
+            {score && (
+              <p className="rt-score-line">
+                <span>Games won</span>
+                {score.map(s => <span key={s.id}>{s.name} <b>{s.wins}</b></span>)}
+              </p>
+            )}
             <p className="text-sm">Play again deals a new game to this table.</p>
             <div className="ui-dialog-foot !justify-center">
               <button type="button" onClick={handleLeave} className="ui-btn ui-btn-secondary">Leave table</button>

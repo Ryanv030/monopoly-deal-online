@@ -24,6 +24,10 @@ const mockPrisma = {
   game: {
     findUnique: jest.fn(),
     update: jest.fn(),
+    updateMany: jest.fn(),
+  },
+  gameResult: {
+    create: jest.fn(),
   },
   gameState: {
     findUnique: jest.fn(),
@@ -1233,6 +1237,7 @@ describe('Win Condition', () => {
       players: [
         {
           id: 'player-1',
+          name: 'Alice',
           properties: {
             propertySets: [blueSet, brownSet, greenSet],
           },
@@ -1240,12 +1245,12 @@ describe('Win Condition', () => {
       ],
     });
 
-    mockPrisma.game.update.mockResolvedValue({});
+    mockPrisma.game.updateMany.mockResolvedValue({ count: 1 });
 
     const winnerId = await engine.checkWinner();
 
     expect(winnerId).toBe('player-1');
-    expect(mockPrisma.game.update).toHaveBeenCalledWith(
+    expect(mockPrisma.game.updateMany).toHaveBeenCalledWith(
       expect.objectContaining({
         data: expect.objectContaining({
           winnerId: 'player-1',

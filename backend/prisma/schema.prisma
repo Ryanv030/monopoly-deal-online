@@ -136,6 +136,17 @@ model PlayerProperties {
   player       Player   @relation(fields: [playerId], references: [id], onDelete: Cascade)
 }
 
+// One row for each game won. Not tied to the game, which is deleted once
+// nobody is at it: the same group of players keeps its score across rooms.
+model GameResult {
+  id         String   @id @default(cuid())
+  tableKey   String   // Who played: their names in lower case, sorted, one per line
+  winnerKey  String   // The winner's name in lower case
+  finishedAt DateTime @default(now())
+
+  @@index([tableKey])
+}
+
 model GameAction {
   id         String   @id @default(cuid())
   gameId     String
