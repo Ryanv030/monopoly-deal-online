@@ -407,7 +407,11 @@ gameManager
       console.log(`Server running on port ${PORT}`);
       // Wins from before the running score existed. Nothing waits on this.
       gameManager
-        .restorePastWins()
+        .mergeAliasedScores()
+        .then((moved) => {
+          if (moved > 0) console.log(`Wins moved from a nickname to the player's name: ${moved}`);
+          return gameManager.restorePastWins();
+        })
         .then((added) => console.log(`Past wins added to the score: ${added}`))
         .catch((error) => console.error('Could not add past wins to the score:', error));
       cleanUp();

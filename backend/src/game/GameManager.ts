@@ -13,7 +13,7 @@ import { createDeck } from '../../../shared/cards';
 import { isEdition, localiseDeck } from '../../../shared/edition';
 import type { Edition } from '../../../shared/edition';
 import { GameEngine } from './GameEngine';
-import { nameKey, tableKey } from './tally';
+import { knownAliases, nameKey, tableKey } from './tally';
 import { pastWins } from './history';
 
 // How long a player has to be gone before the others may move on without them
@@ -130,6 +130,29 @@ export class GameManager {
       console.error('Could not load the score:', error);
       return undefined;
     }
+  }
+
+  /**
+   * Moves wins saved under a nickname to the player's name, after
+   * PLAYER_ALIASES has been set or changed. Returns how many wins moved.
+   */
+  async mergeAliasedScores(): Promise<number> {
+    if (knownAliases().size === 0) return 0;
+    const saved = await this.prisma.gameResult.groupBy({ by: ['tableKey', 'winnerKey'] });
+    let moved = 0;
+    for (const row of saved) {
+      // Null when the nickname and the name sat at the same table: those stay as they are
+      const table = tableKey(row.tableKey.split('\n'));
+      const winner = nameKey(row.winnerKey);
+      if (!table || (table === row.tableKey && winner === row.winnerKey)) continue;
+      const changed = await this.prisma.gameResult.updateMany({
+        where: { tableKey: row.tableKey, winnerKey: row.winnerKey },
+        data: { tableKey: table, winnerKey: winner },
+      });
+      moved += changed.count;
+    }
+    if (moved > 0) this.scores.clear();
+    return moved;
   }
 
   /**
