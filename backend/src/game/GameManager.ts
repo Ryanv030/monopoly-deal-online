@@ -14,10 +14,17 @@ import { isEdition, localiseDeck } from '../../../shared/edition';
 import type { Edition } from '../../../shared/edition';
 import { GameEngine } from './GameEngine';
 import { nameKey, tableKey } from './tally';
+import { pastWins } from './history';
 
 // How long a player has to be gone before the others may move on without them
 const SKIP_GRACE_MS = Number(process.env.SKIP_GRACE_MS ?? 15000);
 const DAY_MS = 24 * 60 * 60 * 1000;
+// The database change that added the running score
+const SCORE_MIGRATION = '20261130000000_add_game_results';
+// A win saved as it happened is saved within moments of the move that won it
+const SAME_WIN_MS = 5000;
+// How long swapping the old server for the one with the score could have taken
+const SWAP_MS = 2 * 60 * 1000;
 
 export class GameManager {
   private prisma: PrismaClient;
@@ -123,6 +130,92 @@ export class GameManager {
       console.error('Could not load the score:', error);
       return undefined;
     }
+  }
+
+  /**
+   * Adds the wins from before the running score existed, for rooms that are
+   * still saved: they are worked out from each room's moves. Safe to run at
+   * every start, as a win is only ever added once. It finds nothing once the
+   * rooms from before the score are gone, and can be deleted then.
+   * Returns how many wins were added.
+   */
+  async restorePastWins(): Promise<number> {
+    const applied = await this.prisma.$queryRaw<{ finished_at: Date | null }[]>`
+      SELECT finished_at FROM "_prisma_migrations" WHERE migration_name = ${SCORE_MIGRATION}`;
+    const scoreStart = applied[0]?.finished_at;
+    if (!scoreStart) return 0;
+
+    const rooms = await this.prisma.game.findMany({
+      where: { createdAt: { lt: scoreStart }, status: { not: 'WAITING' } },
+      select: {
+        id: true,
+        roomCode: true,
+        status: true,
+        winnerId: true,
+        turnNumber: true,
+        cardsDrawnThisTurn: true,
+        players: { select: { id: true, name: true } },
+        actions: {
+          select: { playerId: true, actionType: true, payload: true, timestamp: true },
+          orderBy: [{ timestamp: 'asc' }, { id: 'asc' }],
+        },
+      },
+    });
+
+    const found: { id: string; tableKey: string; winnerKey: string; finishedAt: Date; room: string; number: number }[] = [];
+    for (const room of rooms) {
+      const key = tableKey(room.players.map(p => p.name));
+      if (!key) continue;
+      const freshDeal = room.status === 'IN_PROGRESS' && room.turnNumber === 1 && !room.cardsDrawnThisTurn;
+      for (const win of pastWins(room.actions, { winnerId: room.winnerId, freshDeal })) {
+        const winner = room.players.find(p => p.id === win.winnerId);
+        // Wins since the score began were saved as they happened, apart from
+        // any in the moments the server was being swapped over
+        if (!winner || win.finishedAt.getTime() > scoreStart.getTime() + SWAP_MS) continue;
+        found.push({
+          id: `past_${room.id}_${win.number}`,
+          tableKey: key,
+          winnerKey: nameKey(winner.name),
+          finishedAt: win.finishedAt,
+          room: room.roomCode,
+          number: win.number,
+        });
+      }
+    }
+    if (found.length === 0) return 0;
+
+    // Leave out any that are already in the score
+    const saved = await this.prisma.gameResult.findMany({
+      where: { tableKey: { in: [...new Set(found.map(w => w.tableKey))] } },
+      select: { id: true, tableKey: true, finishedAt: true },
+    });
+    const restored = new Set(saved.map(row => row.id));
+    // A win saved as it happened answers for one game: the one whose last
+    // move came just before it
+    const counted = new Set<string>();
+    for (const row of saved) {
+      if (row.id.startsWith('past_')) continue;
+      let closest: { id: string; gap: number } | null = null;
+      for (const win of found) {
+        const gap = row.finishedAt.getTime() - win.finishedAt.getTime();
+        if (win.tableKey !== row.tableKey || counted.has(win.id) || gap < -1000 || gap > SAME_WIN_MS) continue;
+        if (!closest || Math.abs(gap) < Math.abs(closest.gap)) closest = { id: win.id, gap };
+      }
+      if (closest) counted.add(closest.id);
+    }
+    const missing = found.filter(win => !restored.has(win.id) && !counted.has(win.id));
+    if (missing.length === 0) return 0;
+
+    const added = await this.prisma.gameResult.createMany({
+      data: missing.map(({ id, tableKey, winnerKey, finishedAt }) => ({ id, tableKey, winnerKey, finishedAt })),
+      skipDuplicates: true,
+    });
+    for (const win of missing) {
+      console.log(`Past win: room ${win.room} game ${win.number}, ${win.finishedAt.toISOString()}, ` +
+        `[${win.tableKey.replace(/\n/g, ' + ')}] won by ${win.winnerKey}`);
+    }
+    this.scores.clear();
+    return added.count;
   }
 
   /**
