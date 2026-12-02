@@ -81,6 +81,8 @@ model User {
   avatarUrl   String?
   gamesPlayed Int      @default(0)
   gamesWon    Int      @default(0)
+  // When the games from before the account was signed in were added to it
+  pastWinsCountedAt DateTime?
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt
 

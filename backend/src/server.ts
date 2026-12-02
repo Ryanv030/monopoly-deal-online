@@ -533,7 +533,11 @@ gameManager
           if (moved > 0) console.log(`Wins moved from a nickname to the player's name: ${moved}`);
           return gameManager.restorePastWins();
         })
-        .then((added) => console.log(`Past wins added to the score: ${added}`))
+        .then((added) => {
+          console.log(`Past wins added to the score: ${added}`);
+          return gameManager.countPastWinsForAccounts();
+        })
+        .then((accounts) => console.log(`Accounts given their past wins: ${accounts}`))
         .catch((error) => console.error('Could not add past wins to the score:', error));
       cleanUp();
       setInterval(cleanUp, 60 * 60 * 1000).unref();

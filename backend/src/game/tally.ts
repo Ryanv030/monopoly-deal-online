@@ -41,3 +41,19 @@ export function tableKey(names: string[], known = knownAliases()): string | null
   if (keys.length < 2 || new Set(keys).size !== keys.length) return null;
   return keys.join('\n');
 }
+
+/**
+ * The games and wins an account had before it was signed in, worked out from
+ * the score: every game finished at a table the account has sat at (the same
+ * names), before the account existed. Wins after that were counted as they
+ * happened, so they are left out.
+ */
+export function pastRecord(
+  account: { createdAt: Date; names: string[]; tables: string[] },
+  results: { id: string; tableKey: string; winnerKey: string; finishedAt: Date }[],
+): { played: number; wonIds: string[] } {
+  const names = new Set(account.names);
+  const tables = new Set(account.tables);
+  const before = results.filter(r => tables.has(r.tableKey) && r.finishedAt.getTime() < account.createdAt.getTime());
+  return { played: before.length, wonIds: before.filter(r => names.has(r.winnerKey)).map(r => r.id) };
+}

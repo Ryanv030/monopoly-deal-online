@@ -13,7 +13,7 @@ import { createDeck } from '../../../shared/cards';
 import { isEdition, localiseDeck } from '../../../shared/edition';
 import type { Edition } from '../../../shared/edition';
 import { GameEngine } from './GameEngine';
-import { knownAliases, nameKey, tableKey } from './tally';
+import { knownAliases, nameKey, pastRecord, tableKey } from './tally';
 import { pastWins } from './history';
 
 // How long a player has to be gone before the others may move on without them
@@ -239,6 +239,61 @@ export class GameManager {
     }
     this.scores.clear();
     return added.count;
+  }
+
+  /**
+   * Adds the games and wins from before each account was signed in to its
+   * record, once per account. The old wins are saved under player names, so
+   * the account's names and tables come from the games it has played signed
+   * in. Accounts that haven't finished a game signed in yet wait for one.
+   * Returns how many accounts were updated.
+   */
+  async countPastWinsForAccounts(): Promise<number> {
+    const users = await this.prisma.user.findMany({
+      where: { pastWinsCountedAt: null, players: { some: {} } },
+      select: {
+        id: true,
+        createdAt: true,
+        players: { select: { name: true, game: { select: { players: { select: { name: true } } } } } },
+      },
+    });
+
+    let updated = 0;
+    for (const user of users) {
+      const names = [...new Set(user.players.map(p => nameKey(p.name)))];
+      const tables = [...new Set(user.players
+        .map(p => tableKey(p.game.players.map(other => other.name)))
+        .filter((key): key is string => !!key))];
+      const results = await this.prisma.gameResult.findMany({
+        where: { tableKey: { in: tables }, finishedAt: { lt: user.createdAt } },
+        select: { id: true, tableKey: true, winnerKey: true, finishedAt: true },
+      });
+      const { played, wonIds } = pastRecord({ createdAt: user.createdAt, names, tables }, results);
+
+      // Only the first run for an account adds anything
+      const done = await this.prisma.$transaction(async tx => {
+        const claimed = await tx.user.updateMany({
+          where: { id: user.id, pastWinsCountedAt: null },
+          data: {
+            pastWinsCountedAt: new Date(),
+            gamesPlayed: { increment: played },
+            gamesWon: { increment: wonIds.length },
+          },
+        });
+        if (claimed.count === 0) return false;
+        if (wonIds.length > 0) {
+          await tx.gameResult.updateMany({
+            where: { id: { in: wonIds }, winnerUserId: null },
+            data: { winnerUserId: user.id },
+          });
+        }
+        return true;
+      });
+      if (!done) continue;
+      updated++;
+      console.log(`Account ${user.id} (${names.join(', ')}): added ${wonIds.length} past wins in ${played} past games`);
+    }
+    return updated;
   }
 
   /**
@@ -727,7 +782,11 @@ export class GameManager {
 
     const winnerId = await engine.checkWinner();
     // The score just changed; the next look reads it fresh
-    if (winnerId) this.scores.clear();
+    if (winnerId) {
+      this.scores.clear();
+      // A first game finished signed in shows which old wins are this account's
+      this.countPastWinsForAccounts().catch(error => console.error('Could not add past wins to accounts:', error));
+    }
     return winnerId;
   }
 

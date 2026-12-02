@@ -1,4 +1,4 @@
-import { nameKey, parseAliases, tableKey } from '../game/tally';
+import { nameKey, parseAliases, tableKey, pastRecord } from '../game/tally';
 
 describe('the running score between a group of players', () => {
   it('reads a name the same whatever its capitals and spacing', () => {
@@ -29,5 +29,31 @@ describe('the running score between a group of players', () => {
   it('keeps no score when two players share a name, or one plays alone', () => {
     expect(tableKey(['Bec', 'bec'])).toBeNull();
     expect(tableKey(['Ryan'])).toBeNull();
+  });
+});
+
+describe('pastRecord', () => {
+  const signedIn = new Date('2026-12-02T12:00:00Z');
+  const result = (id: string, tableKey: string, winnerKey: string, at: string) =>
+    ({ id, tableKey, winnerKey, finishedAt: new Date(at) });
+  const results = [
+    result('a', 'becca\nryan', 'ryan', '2026-11-20T00:00:00Z'),
+    result('b', 'becca\nryan', 'becca', '2026-11-21T00:00:00Z'),
+    result('c', 'becca\nryan', 'ryan', '2026-11-22T00:00:00Z'),
+    // Counted when it happened: the account already existed
+    result('d', 'becca\nryan', 'ryan', '2026-12-02T13:00:00Z'),
+    // A table this account never sat at, so maybe someone else called Ryan
+    result('e', 'pat\nryan', 'ryan', '2026-11-23T00:00:00Z'),
+  ];
+
+  it('counts only the games before the account, at its own tables', () => {
+    expect(pastRecord({ createdAt: signedIn, names: ['ryan'], tables: ['becca\nryan'] }, results))
+      .toEqual({ played: 3, wonIds: ['a', 'c'] });
+    expect(pastRecord({ createdAt: signedIn, names: ['becca'], tables: ['becca\nryan'] }, results))
+      .toEqual({ played: 3, wonIds: ['b'] });
+  });
+
+  it('finds nothing without a table', () => {
+    expect(pastRecord({ createdAt: signedIn, names: ['ryan'], tables: [] }, results)).toEqual({ played: 0, wonIds: [] });
   });
 });
