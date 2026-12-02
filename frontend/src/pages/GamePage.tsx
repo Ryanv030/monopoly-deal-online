@@ -34,7 +34,6 @@ import {
   setSoundOn,
   soundOn,
   unlockSound,
-  unlockSoundOnFirstInput,
 } from '../utils/sound';
 import { ACTION_NAMES, cardForAction, findOnTable, playLabel } from '../utils/playLabel';
 import { canDropOnAction, canDropOnDiscard } from '../dnd/dropValidation';
@@ -338,7 +337,6 @@ export default function GamePage() {
 
   // A chime and the tab title when the turn comes round to me. Not on a
   // refresh, only when it changes while the page is open.
-  useEffect(() => unlockSoundOnFirstInput(), []);
   const wasMyTurn = useRef<boolean | null>(null);
   const turnChimeTimer = useRef<number | null>(null);
   const myTurnNow = !!gameState && gameState.currentPlayerId === me && !gameState.winnerId;

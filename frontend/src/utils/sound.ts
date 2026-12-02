@@ -1,14 +1,23 @@
 /**
  * Short game sounds made in the browser with the Web Audio API, so there are
  * no audio files to load. Browsers only allow sound after the player has
- * clicked or typed on the page, so the audio context wakes on the first input.
+ * clicked or typed on the page, and some (Safari especially) pause the audio
+ * again when the tab is hidden, the window loses focus, or the output device
+ * changes. So the audio is woken on every click or key press, whenever the
+ * page comes back into view, and right before each sound if it has gone to
+ * sleep in the meantime.
  */
 const KEY = 'monopoly-deal-sound';
 
 export type StealSoundType = 'sly-deal' | 'force-deal' | 'deal-breaker';
 
+// A sound asked for while the audio was asleep still plays if it wakes within this long
+const LATE_SOUND_MS = 4000;
+
 let ctx: AudioContext | null = null;
 let noiseBuffer: AudioBuffer | null = null;
+let primed = false;
+let waking = false;
 
 function audio(): AudioContext | null {
   if (typeof window === 'undefined' || !('AudioContext' in window)) return null;
@@ -16,11 +25,54 @@ function audio(): AudioContext | null {
   return ctx;
 }
 
-function readyAudio(): AudioContext | null {
-  if (!soundOn()) return null;
+function running(a: AudioContext) {
+  return a.state === 'running';
+}
+
+/**
+ * Ask the audio to wake. Inside a click or key press this always works; outside
+ * one it works once the player has interacted with the page at least once.
+ */
+function wake(fromInput: boolean) {
   const a = audio();
-  if (!a || a.state !== 'running') return null;
-  return a;
+  if (!a) return;
+  if (!running(a)) void a.resume().catch(() => {});
+  // iOS and older Safari only fully unlock after a sound starts inside a user gesture
+  if (fromInput && !primed) {
+    try {
+      const src = a.createBufferSource();
+      src.buffer = a.createBuffer(1, 1, 22050);
+      src.connect(a.destination);
+      src.start(0);
+      primed = true;
+    } catch {
+      // Nothing to do; the next input tries again
+    }
+  }
+}
+
+/** Plays a sound now, or as soon as the sleeping audio wakes back up. */
+function withAudio(play: (a: AudioContext) => number): number {
+  if (!soundOn()) return 0;
+  const a = audio();
+  if (!a) return 0;
+  if (running(a)) return play(a);
+
+  const askedAt = Date.now();
+  let done = false;
+  const playIfAwake = () => {
+    if (done || !running(a)) return;
+    done = true;
+    a.removeEventListener('statechange', playIfAwake);
+    if (soundOn() && Date.now() - askedAt < LATE_SOUND_MS) play(a);
+  };
+  a.addEventListener('statechange', playIfAwake);
+  window.setTimeout(() => {
+    done = true;
+    a.removeEventListener('statechange', playIfAwake);
+  }, LATE_SOUND_MS);
+  a.resume().then(playIfAwake, () => {});
+  return 0;
 }
 
 function getNoiseBuffer(a: AudioContext): AudioBuffer {
@@ -35,24 +87,29 @@ function getNoiseBuffer(a: AudioContext): AudioBuffer {
   return buffer;
 }
 
-/** Wakes the audio context after a user gesture (for example toggling Sound on). */
+/** Wakes the audio after a user gesture (for example toggling Sound on). */
 export function unlockSound() {
-  void audio()?.resume();
+  wake(true);
 }
 
-/** Call once: wakes the audio up on the player's first click or key press. */
-export function unlockSoundOnFirstInput() {
-  const wake = () => {
-    void audio()?.resume();
-    window.removeEventListener('pointerdown', wake);
-    window.removeEventListener('keydown', wake);
+/**
+ * Call once when the app starts. Keeps the audio awake for the whole visit:
+ * every click or key press wakes it (clicks in the lobby count too), and so
+ * does the page coming back into view or getting focus.
+ */
+export function keepSoundAwake() {
+  if (waking || typeof window === 'undefined') return;
+  waking = true;
+  const onInput = () => wake(true);
+  const onReturn = () => {
+    if (document.visibilityState === 'visible') wake(false);
   };
-  window.addEventListener('pointerdown', wake);
-  window.addEventListener('keydown', wake);
-  return () => {
-    window.removeEventListener('pointerdown', wake);
-    window.removeEventListener('keydown', wake);
-  };
+  for (const type of ['pointerdown', 'keydown', 'touchend'] as const) {
+    window.addEventListener(type, onInput, { capture: true, passive: true });
+  }
+  document.addEventListener('visibilitychange', onReturn);
+  window.addEventListener('focus', onReturn);
+  window.addEventListener('pageshow', onReturn);
 }
 
 export function soundOn(): boolean {
@@ -152,8 +209,10 @@ function noiseBurst(
 
 /** Two rising notes: it's your turn. */
 export function playTurnChime(): number {
-  const a = readyAudio();
-  if (!a) return 0;
+  return withAudio(a => turnChime(a));
+}
+
+function turnChime(a: AudioContext): number {
   const start = a.currentTime + 0.02;
   [[659.25, 0], [880, 0.14]].forEach(([freq, at]) => {
     tone(a, { type: 'sine', freq, start: start + at, duration: 0.5, attack: 0.02, peak: 0.22 });
@@ -166,8 +225,10 @@ export function playTurnChime(): number {
  * swipe.
  */
 export function playSlyDealSound(): number {
-  const a = readyAudio();
-  if (!a) return 0;
+  return withAudio(a => slyDealSound(a));
+}
+
+function slyDealSound(a: AudioContext): number {
   const start = a.currentTime + 0.02;
 
   // Four sneaky chromatic tiptoe steps
@@ -221,8 +282,10 @@ export function playSlyDealSound(): number {
  * places, and a crisp double landing snap.
  */
 export function playForceDealSound(): number {
-  const a = readyAudio();
-  if (!a) return 0;
+  return withAudio(a => forceDealSound(a));
+}
+
+function forceDealSound(a: AudioContext): number {
   const start = a.currentTime + 0.02;
 
   // Quick card grab
@@ -286,8 +349,10 @@ export function playForceDealSound(): number {
  * vortex pull as an entire complete set gets taken.
  */
 export function playDealBreakerSound(): number {
-  const a = readyAudio();
-  if (!a) return 0;
+  return withAudio(a => dealBreakerSound(a));
+}
+
+function dealBreakerSound(a: AudioContext): number {
   const start = a.currentTime + 0.02;
 
   // Thunder punch + lightning crackle
@@ -399,8 +464,10 @@ export function playStealSound(type: StealSoundType): number {
  * alert so you know someone is charging you, even if you are looking away.
  */
 export function playPaymentDueSound(cardName?: string): number {
-  const a = readyAudio();
-  if (!a) return 0;
+  return withAudio(a => paymentDueSound(a, cardName));
+}
+
+function paymentDueSound(a: AudioContext, cardName?: string): number {
   const start = a.currentTime + 0.02;
 
   if (cardName === "It's My Birthday") {
@@ -465,8 +532,10 @@ export function playPaymentDueSound(cardName?: string): number {
 
 /** Just Say No: a crisp stamp thud and descending "nope!" deny. */
 export function playJustSayNoSound(): number {
-  const a = readyAudio();
-  if (!a) return 0;
+  return withAudio(a => justSayNoSound(a));
+}
+
+function justSayNoSound(a: AudioContext): number {
   const start = a.currentTime + 0.02;
 
   // Stamp thud
