@@ -21,7 +21,12 @@ let waking = false;
 
 function audio(): AudioContext | null {
   if (typeof window === 'undefined' || !('AudioContext' in window)) return null;
-  if (!ctx) ctx = new AudioContext();
+  if (!ctx) {
+    const created = new AudioContext();
+    ctx = created;
+    // Temporary: shows when the browser puts the audio to sleep or wakes it
+    created.addEventListener('statechange', () => report(`audio now ${created.state}`, 'state-changed', ''));
+  }
   return ctx;
 }
 
@@ -51,12 +56,42 @@ function wake(fromInput: boolean) {
   }
 }
 
+/** What happened to one sound, for finding out why sounds go missing. */
+export interface SoundReport {
+  sound: string;
+  outcome: 'played' | 'woke-and-played' | 'never-woke' | 'sound-off' | 'no-audio' | 'state-changed';
+  stateBefore: string;
+  hidden: boolean;
+}
+let reporter: ((report: SoundReport) => void) | null = null;
+/** Sends each sound's outcome somewhere (the game server's logs). */
+export function setSoundReporter(fn: ((report: SoundReport) => void) | null) {
+  reporter = fn;
+}
+function report(sound: string, outcome: SoundReport['outcome'], stateBefore: string) {
+  try {
+    reporter?.({ sound, outcome, stateBefore, hidden: document.visibilityState !== 'visible' });
+  } catch {
+    // Reporting never gets in the way of the game
+  }
+}
+
 /** Plays a sound now, or as soon as the sleeping audio wakes back up. */
-function withAudio(play: (a: AudioContext) => number): number {
-  if (!soundOn()) return 0;
+function withAudio(sound: string, play: (a: AudioContext) => number): number {
+  if (!soundOn()) {
+    report(sound, 'sound-off', ctx?.state ?? 'none');
+    return 0;
+  }
+  const stateBefore = ctx?.state ?? 'none';
   const a = audio();
-  if (!a) return 0;
-  if (running(a)) return play(a);
+  if (!a) {
+    report(sound, 'no-audio', stateBefore);
+    return 0;
+  }
+  if (running(a)) {
+    report(sound, 'played', stateBefore);
+    return play(a);
+  }
 
   const askedAt = Date.now();
   let done = false;
@@ -64,12 +99,19 @@ function withAudio(play: (a: AudioContext) => number): number {
     if (done || !running(a)) return;
     done = true;
     a.removeEventListener('statechange', playIfAwake);
-    if (soundOn() && Date.now() - askedAt < LATE_SOUND_MS) play(a);
+    if (soundOn() && Date.now() - askedAt < LATE_SOUND_MS) {
+      report(sound, 'woke-and-played', stateBefore);
+      play(a);
+    } else {
+      report(sound, 'never-woke', stateBefore);
+    }
   };
   a.addEventListener('statechange', playIfAwake);
   window.setTimeout(() => {
+    if (done) return;
     done = true;
     a.removeEventListener('statechange', playIfAwake);
+    report(sound, 'never-woke', `${stateBefore}->${a.state}`);
   }, LATE_SOUND_MS);
   a.resume().then(playIfAwake, () => {});
   return 0;
@@ -209,7 +251,7 @@ function noiseBurst(
 
 /** Two rising notes: it's your turn. */
 export function playTurnChime(): number {
-  return withAudio(a => turnChime(a));
+  return withAudio('turn', a => turnChime(a));
 }
 
 function turnChime(a: AudioContext): number {
@@ -225,7 +267,7 @@ function turnChime(a: AudioContext): number {
  * swipe.
  */
 export function playSlyDealSound(): number {
-  return withAudio(a => slyDealSound(a));
+  return withAudio('sly-deal', a => slyDealSound(a));
 }
 
 function slyDealSound(a: AudioContext): number {
@@ -282,7 +324,7 @@ function slyDealSound(a: AudioContext): number {
  * places, and a crisp double landing snap.
  */
 export function playForceDealSound(): number {
-  return withAudio(a => forceDealSound(a));
+  return withAudio('force-deal', a => forceDealSound(a));
 }
 
 function forceDealSound(a: AudioContext): number {
@@ -349,7 +391,7 @@ function forceDealSound(a: AudioContext): number {
  * vortex pull as an entire complete set gets taken.
  */
 export function playDealBreakerSound(): number {
-  return withAudio(a => dealBreakerSound(a));
+  return withAudio('deal-breaker', a => dealBreakerSound(a));
 }
 
 function dealBreakerSound(a: AudioContext): number {
@@ -464,7 +506,7 @@ export function playStealSound(type: StealSoundType): number {
  * alert so you know someone is charging you, even if you are looking away.
  */
 export function playPaymentDueSound(cardName?: string): number {
-  return withAudio(a => paymentDueSound(a, cardName));
+  return withAudio('payment-due', a => paymentDueSound(a, cardName));
 }
 
 function paymentDueSound(a: AudioContext, cardName?: string): number {
@@ -532,7 +574,7 @@ function paymentDueSound(a: AudioContext, cardName?: string): number {
 
 /** Just Say No: a crisp stamp thud and descending "nope!" deny. */
 export function playJustSayNoSound(): number {
-  return withAudio(a => justSayNoSound(a));
+  return withAudio('just-say-no', a => justSayNoSound(a));
 }
 
 function justSayNoSound(a: AudioContext): number {

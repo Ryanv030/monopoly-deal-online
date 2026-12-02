@@ -280,6 +280,17 @@ io.on('connection', (socket) => {
     });
   };
 
+  // Temporary: what happened to each sound in a player's browser, to find why
+  // sounds go missing while the game tab is in the background
+  socket.on('sound-report', (report) => {
+    if (!report || typeof report !== 'object') return;
+    const text = (value: unknown) => String(value ?? '').slice(0, 40);
+    const ua = String(socket.handshake.headers['user-agent'] ?? '').slice(0, 160);
+    console.log(`Sound report: ${text(report.sound)} ${text(report.outcome)} ` +
+      `(audio was ${text(report.stateBefore)}, tab ${report.hidden ? 'hidden' : 'visible'}) ` +
+      `socket ${socket.id}, ${ua}`);
+  });
+
   socket.on('authenticate', (data) => {
     socket.data.userId = verifySessionToken(data?.token);
   });

@@ -1,4 +1,5 @@
 import { create } from 'zustand';
+import { setSoundReporter } from '../utils/sound';
 import { io } from 'socket.io-client';
 import type { Socket } from 'socket.io-client';
 import type {
@@ -139,6 +140,10 @@ export const useGameStore = create<GameStore>((set, get) => ({
       auth: cb => cb({ token: useAuthStore.getState().token }),
     });
     
+    // Temporary: each sound's outcome goes to the server's logs, to find why
+    // sounds go missing while the tab is in the background
+    setSoundReporter(r => socket.emit('sound-report', r));
+
     socket.on('connect', () => {
       set({ connected: true });
       console.log('Connected to server');
