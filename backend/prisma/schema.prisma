@@ -73,11 +73,27 @@ model Game {
   actions         GameAction[]
 }
 
+model User {
+  id          String   @id @default(cuid())
+  googleId    String   @unique
+  email       String   @unique
+  displayName String
+  avatarUrl   String?
+  gamesPlayed Int      @default(0)
+  gamesWon    Int      @default(0)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  players     Player[]
+}
+
 model Player {
   id               String       @id @default(cuid())
   gameId           String
+  userId           String?
   socketId         String?
   name             String
+  avatarUrl        String?
   position         Int
   connectionStatus PlayerStatus @default(CONNECTED)
   isHost           Boolean      @default(false)
@@ -85,12 +101,14 @@ model Player {
   updatedAt        DateTime     @updatedAt
   
   game             Game         @relation(fields: [gameId], references: [id], onDelete: Cascade)
+  user             User?        @relation(fields: [userId], references: [id], onDelete: SetNull)
   hand             PlayerHand?
   bank             PlayerBank?
   properties       PlayerProperties?
   actions          GameAction[]
   
   @@unique([gameId, position])
+  @@index([userId])
 }
 
 model GameState {
@@ -139,12 +157,14 @@ model PlayerProperties {
 // One row for each game won. Not tied to the game, which is deleted once
 // nobody is at it: the same group of players keeps its score across rooms.
 model GameResult {
-  id         String   @id @default(cuid())
-  tableKey   String   // Who played: their names in lower case, sorted, one per line
-  winnerKey  String   // The winner's name in lower case
-  finishedAt DateTime @default(now())
+  id           String   @id @default(cuid())
+  tableKey     String   // Who played: their names in lower case, sorted, one per line
+  winnerKey    String   // The winner's name in lower case
+  winnerUserId String?  // The winner's User id, when signed in with Google
+  finishedAt   DateTime @default(now())
 
   @@index([tableKey])
+  @@index([winnerUserId])
 }
 
 model GameAction {

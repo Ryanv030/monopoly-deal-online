@@ -98,9 +98,22 @@ export interface PropertySet {
   rentValue: number;
 }
 
+export interface AuthUser {
+  id: string;
+  displayName: string;
+  email: string;
+  avatarUrl: string | null;
+  gamesPlayed: number;
+  gamesWon: number;
+}
+
 export interface Player {
   id: string;
+  userId?: string;
   name: string;
+  avatarUrl?: string;
+  gamesWon?: number;
+  gamesPlayed?: number;
   socketId?: string;
   position: number;
   isHost: boolean;

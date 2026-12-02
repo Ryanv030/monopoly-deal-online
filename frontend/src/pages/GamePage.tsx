@@ -5,6 +5,7 @@ import { useNavigate } from 'react-router-dom';
 import { DndProvider } from 'react-dnd';
 import { HTML5Backend } from 'react-dnd-html5-backend';
 import { useGameStore } from '../store/gameStore';
+import { useAuthStore } from '../store/authStore';
 import type { TurnPlay } from '../store/gameStore';
 import Card from '../components/Card';
 import CardBack from '../components/cards/CardBack';
@@ -25,7 +26,16 @@ import { GameLog, ThisTurn } from '../components/table/Panes';
 import type { PlayStatus } from '../components/table/Panes';
 import { playModeFor } from '../utils/playChoice';
 import { applyHandOrder, loadHandOrder, moveInHand, saveHandOrder } from '../utils/handOrder';
-import { playTurnChime, setSoundOn, soundOn, unlockSoundOnFirstInput } from '../utils/sound';
+import {
+  playJustSayNoSound,
+  playPaymentDueSound,
+  playStealSound,
+  playTurnChime,
+  setSoundOn,
+  soundOn,
+  unlockSound,
+  unlockSoundOnFirstInput,
+} from '../utils/sound';
 import { ACTION_NAMES, cardForAction, findOnTable, playLabel } from '../utils/playLabel';
 import { canDropOnAction, canDropOnDiscard } from '../dnd/dropValidation';
 import { colorDisplayNames, setVar } from '../utils/colors';
@@ -150,6 +160,8 @@ export default function GamePage() {
     clearError,
   } = useGameStore();
   const scale = useStageScale();
+  const authUser = useAuthStore(s => s.user);
+  const refreshAuthUser = useAuthStore(s => s.refreshUser);
 
   const [choiceCard, setChoiceCard] = useState<AnyCard | null>(null);
   // The rent pane was opened from Double The Rent, so doubling starts ticked
@@ -192,13 +204,22 @@ export default function GamePage() {
   const myPrompt = gameOver ? undefined : pending.find(a => a.awaitingPlayerId === me);
   const handLocked = !!pick || !!confirming || pending.some(a => a.fromPlayerId === me);
   const canPlay = isMyTurn && drawn && !discarding && !gameOver && actionsLeft > 0 && !handLocked;
-  const mustDiscard = isMyTurn && discarding && hand.length > HAND_LIMIT;
+  // Once all 3 plays are used, a player holding more than 7 cards must discard to finish their turn
+  const autoDiscarding = isMyTurn && drawn && actionsLeft === 0 && !handLocked && !gameOver && hand.length > HAND_LIMIT;
+  const mustDiscard = isMyTurn && (discarding || autoDiscarding) && hand.length > HAND_LIMIT;
   const deciding = new Set(pending.map(a => a.awaitingPlayerId));
   const iHaveJustSayNo = hand.some(c => isAction(c, ActionType.JUST_SAY_NO));
+
+  // Tracks when an action/steal sound finishes so the turn chime doesn't talk over it
+  const soundBusyUntil = useRef(0);
+  const markSound = useCallback((ms: number) => {
+    if (ms > 0) soundBusyUntil.current = Math.max(soundBusyUntil.current, Date.now() + ms + 120);
+  }, []);
 
   // --- a steal or swap that went through against me: show what moved ---
   // Without this the cards just change on the table when I held no Just Say No.
   const seenFinished = useRef<Set<string> | null>(null);
+  const counterPromptedActions = useRef<Set<string>>(new Set());
   const [hits, setHits] = useState<Scene[]>([]);
   useEffect(() => {
     if (!gameState) return;
@@ -210,6 +231,25 @@ export default function GamePage() {
     const seen = seenFinished.current;
     const fresh = finished.filter(f => !seen.has(f.actionId));
     fresh.forEach(f => seen.add(f.actionId));
+    if (fresh.length === 0) return;
+
+    // Distinct sound effects for Sly Deal, Forced Deal, Deal Breaker, and Just Say No
+    let effectPlayed = false;
+    for (const f of fresh) {
+      if (effectPlayed) break;
+      if (f.outcome === 'done' && (f.type === 'sly-deal' || f.type === 'force-deal' || f.type === 'deal-breaker')) {
+        markSound(playStealSound(f.type));
+        effectPlayed = true;
+      } else if (f.outcome === 'blocked') {
+        const iLetItGo = f.fromPlayerId === me && counterPromptedActions.current.has(f.actionId);
+        if (!iLetItGo) {
+          markSound(playJustSayNoSound());
+          effectPlayed = true;
+        }
+      }
+    }
+    fresh.forEach(f => counterPromptedActions.current.delete(f.actionId));
+
     const mine = fresh.filter(f => f.outcome === 'done' && f.targetPlayerId === me && f.moved && f.moved.taken.length > 0);
     if (mine.length === 0) return;
     setHits(h => [...h, ...mine.map(f => hitScene(f, nameOf(f.fromPlayerId)))]);
@@ -221,7 +261,36 @@ export default function GamePage() {
       setNewSetIds(ids => [...ids, ...landed]);
       setTimeout(() => setNewSetIds(ids => ids.filter(id => !landed.includes(id))), 8000);
     }
-  }, [gameState, finished, me, mySets, nameOf]);
+  }, [gameState, finished, me, mySets, nameOf, markSound]);
+
+  // Sound effect whenever an action lands on me (payment, steal, or Just Say No)
+  const seenPrompts = useRef<Set<string> | null>(null);
+  useEffect(() => {
+    if (!gameState || gameOver) return;
+    const promptKey = (a: PendingAction) => `${a.actionId}:${a.justSayNoCount}`;
+    const awaitingMe = pending.filter(a => a.awaitingPlayerId === me);
+    if (!seenPrompts.current) {
+      seenPrompts.current = new Set(awaitingMe.map(promptKey));
+      return;
+    }
+    const seen = seenPrompts.current;
+    const freshPrompts = awaitingMe.filter(a => !seen.has(promptKey(a)));
+    freshPrompts.forEach(a => {
+      seen.add(promptKey(a));
+      if (a.fromPlayerId === me && a.justSayNoCount > 0) {
+        counterPromptedActions.current.add(a.actionId);
+      }
+    });
+    const first = freshPrompts[0];
+    if (!first) return;
+    if (first.justSayNoCount > 0) {
+      markSound(playJustSayNoSound());
+    } else if (first.type === 'sly-deal' || first.type === 'force-deal' || first.type === 'deal-breaker') {
+      markSound(playStealSound(first.type));
+    } else {
+      markSound(playPaymentDueSound(first.cardName));
+    }
+  }, [gameState, gameOver, pending, me, markSound]);
 
   // One at a time, and never over a question I have to answer
   useEffect(() => {
@@ -271,13 +340,37 @@ export default function GamePage() {
   // refresh, only when it changes while the page is open.
   useEffect(() => unlockSoundOnFirstInput(), []);
   const wasMyTurn = useRef<boolean | null>(null);
+  const turnChimeTimer = useRef<number | null>(null);
   const myTurnNow = !!gameState && gameState.currentPlayerId === me && !gameState.winnerId;
   useEffect(() => {
-    if (wasMyTurn.current === false && myTurnNow) playTurnChime();
+    if (!myTurnNow && turnChimeTimer.current !== null) {
+      window.clearTimeout(turnChimeTimer.current);
+      turnChimeTimer.current = null;
+    }
+    if (wasMyTurn.current === false && myTurnNow) {
+      const delay = Math.max(0, soundBusyUntil.current - Date.now());
+      if (delay > 0) {
+        turnChimeTimer.current = window.setTimeout(() => {
+          turnChimeTimer.current = null;
+          playTurnChime();
+        }, delay);
+      } else {
+        playTurnChime();
+      }
+    }
     if (gameState) wasMyTurn.current = myTurnNow;
-    document.title = myTurnNow ? 'Your turn · Deal' : 'Monopoly Deal Online';
   }, [myTurnNow, gameState]);
-  useEffect(() => () => { document.title = 'Monopoly Deal Online'; }, []);
+  useEffect(() => {
+    document.title = myPrompt
+      ? 'Action needed · Deal'
+      : myTurnNow
+        ? 'Your turn · Deal'
+        : 'Monopoly Deal Online';
+  }, [myPrompt, myTurnNow]);
+  useEffect(() => () => {
+    if (turnChimeTimer.current !== null) window.clearTimeout(turnChimeTimer.current);
+    document.title = 'Monopoly Deal Online';
+  }, []);
 
   // A pick can't outlive the turn or the card
   useEffect(() => {
@@ -637,16 +730,19 @@ export default function GamePage() {
     if (lastError && confirming?.watch && confirming.sent) setConfirming(null);
   }, [lastError, confirming]);
 
-  // A new game in the same room: forget the last one's turn
+  // A new game in the same room: forget the last one's turn; on win, refresh signed-in stats
   const winnerId = gameState?.winnerId ?? null;
   useEffect(() => {
-    if (winnerId) return;
+    if (winnerId) {
+      void refreshAuthUser();
+      return;
+    }
     setOutcomes({});
     setConfirming(null);
     setPick(null);
     setChoiceCard(null);
     setDoubleHelp(null);
-  }, [winnerId]);
+  }, [winnerId, refreshAuthUser]);
 
   if (!gameState) {
     return (
@@ -762,7 +858,7 @@ export default function GamePage() {
       {isMyTurn && drawn && discarding && actionsLeft > 0 && (
         <button type="button" className="ui-btn ui-btn-dark" onClick={() => setDiscarding(false)}>Keep playing</button>
       )}
-      {isMyTurn && drawn && !discarding && (
+      {isMyTurn && drawn && !discarding && !autoDiscarding && (
         <button
           type="button"
           className="ui-btn ui-btn-dark"
@@ -792,10 +888,12 @@ export default function GamePage() {
               type="button"
               className="rt-room rt-sound"
               aria-pressed={sound}
-              title={sound ? 'A chime plays when it is your turn' : 'No chime on your turn'}
+              title={sound ? 'Sounds play on your turn and when actions target you' : 'Sound effects are off'}
               onClick={() => {
-                setSoundOn(!sound);
-                setSound(!sound);
+                const next = !sound;
+                setSoundOn(next);
+                setSound(next);
+                if (next) unlockSound();
               }}
             >
               {sound ? 'Sound on' : 'Sound off'}
@@ -1047,6 +1145,11 @@ export default function GamePage() {
               <p className="rt-score-line">
                 <span>Games won</span>
                 {score.map(s => <span key={s.id}>{s.name} <b>{s.wins}</b></span>)}
+              </p>
+            )}
+            {authUser && authUser.gamesPlayed > 0 && (
+              <p className="text-xs text-[var(--felt-light-10)] mt-1">
+                Your record: {authUser.gamesWon} win{authUser.gamesWon === 1 ? '' : 's'} in {authUser.gamesPlayed} game{authUser.gamesPlayed === 1 ? '' : 's'}
               </p>
             )}
             <p className="text-sm">Play again deals a new game to this table.</p>

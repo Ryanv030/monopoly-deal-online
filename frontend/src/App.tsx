@@ -10,6 +10,7 @@ import {
   useParams,
 } from 'react-router-dom';
 import { useGameStore } from './store/gameStore';
+import { useAuthStore } from './store/authStore';
 import LandingPage from './pages/LandingPage';
 import LobbyPage from './pages/LobbyPage';
 import GamePage from './pages/GamePage';
@@ -188,14 +189,16 @@ function LandingPageWrapper() {
 // Main router component
 function AppRouter() {
   const { connect, disconnect } = useGameStore();
+  const initAuth = useAuthStore(s => s.init);
 
-  // Connect on mount
+  // Load saved Google login session and connect socket on mount
   useEffect(() => {
+    void initAuth();
     connect();
     return () => {
       disconnect();
     };
-  }, [connect, disconnect]);
+  }, [initAuth, connect, disconnect]);
 
   return (
     <Routes>

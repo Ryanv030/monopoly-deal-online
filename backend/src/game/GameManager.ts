@@ -283,8 +283,18 @@ export class GameManager {
     return { playerId, roomCode, engine: await this.getEngine(roomCode) };
   }
 
-  async createRoom(socketId: string, playerName: string) {
+  private async resolveUser(userId?: string | null): Promise<{ userId: string | null; avatarUrl: string | null }> {
+    if (!userId) return { userId: null, avatarUrl: null };
+    const user = await this.prisma.user.findUnique({
+      where: { id: userId },
+      select: { id: true, avatarUrl: true },
+    });
+    return user ? { userId: user.id, avatarUrl: user.avatarUrl } : { userId: null, avatarUrl: null };
+  }
+
+  async createRoom(socketId: string, playerName: string, userId?: string | null) {
     const roomCode = this.generateRoomCode();
+    const account = await this.resolveUser(userId);
     
     const game = await this.prisma.game.create({
       data: {
@@ -296,6 +306,8 @@ export class GameManager {
     const player = await this.prisma.player.create({
       data: {
         gameId: game.id,
+        userId: account.userId,
+        avatarUrl: account.avatarUrl,
         socketId,
         name: playerName,
         position: 0,
@@ -331,7 +343,7 @@ export class GameManager {
     return { roomCode, playerId: player.id };
   }
   
-  async joinRoom(socketId: string, roomCode: string, playerName: string) {
+  async joinRoom(socketId: string, roomCode: string, playerName: string, userId?: string | null) {
     const game = await this.prisma.game.findUnique({
       where: { roomCode },
       include: { players: { orderBy: { position: 'asc' } } },
@@ -361,10 +373,14 @@ export class GameManager {
     if (duplicateName) {
       throw new Error(`Player "${playerName}" already exists in this room`);
     }
+
+    const account = await this.resolveUser(userId);
     
     const player = await this.prisma.player.create({
       data: {
         gameId: game.id,
+        userId: account.userId,
+        avatarUrl: account.avatarUrl,
         socketId,
         name: playerName,
         position: game.players.length,
@@ -633,6 +649,13 @@ export class GameManager {
             hand: true,
             bank: true,
             properties: true,
+            user: {
+              select: {
+                avatarUrl: true,
+                gamesWon: true,
+                gamesPlayed: true,
+              },
+            },
           },
           orderBy: { position: 'asc' },
         },
@@ -651,7 +674,11 @@ export class GameManager {
     
     const players: Player[] = game.players.map(p => ({
       id: p.id,
+      userId: p.userId || undefined,
       name: p.name,
+      avatarUrl: p.user?.avatarUrl || p.avatarUrl || undefined,
+      gamesWon: p.user ? p.user.gamesWon : undefined,
+      gamesPlayed: p.user ? p.user.gamesPlayed : undefined,
       socketId: p.socketId || undefined,
       position: p.position,
       isHost: p.isHost,
@@ -702,6 +729,15 @@ export class GameManager {
     // The score just changed; the next look reads it fresh
     if (winnerId) this.scores.clear();
     return winnerId;
+  }
+
+  async endTurnIfDone(roomCode: string): Promise<string | null> {
+    const engine = this.gameEngines.get(roomCode);
+    if (!engine) {
+      return null;
+    }
+
+    return await engine.endTurnIfDone();
   }
   
   async getPlayersInRoom(roomCode: string) {
@@ -802,7 +838,9 @@ export class GameManager {
   private playerToClientFormat(player: any, currentPlayerId: string | null): Player {
     return {
       id: player.id,
+      userId: player.userId || undefined,
       name: player.name,
+      avatarUrl: player.avatarUrl || undefined,
       socketId: player.socketId || undefined,
       position: player.position,
       isHost: player.isHost,

@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { useGameStore } from '../store/gameStore';
 import { EDITIONS, EDITION_LABELS } from '../../../shared/edition';
 import SiteHeader from '../components/SiteHeader';
+import Avatar from '../components/Avatar';
 
 const MAX_PLAYERS = 5;
 const EDITION_NOTES = {
@@ -82,15 +83,22 @@ export default function LobbyPage() {
             <ul className="lb-players">
               {players.map(player => (
                 <li key={player.id} className={`lb-player ${player.id === playerId ? 'is-me' : ''}`}>
-                  <span className="lb-avatar" aria-hidden="true">
-                    {player.name.trim().charAt(0).toUpperCase() || '?'}
+                  <Avatar name={player.name} avatarUrl={player.avatarUrl} className="lb-avatar">
                     <span className={`lb-dot ${player.connected ? 'is-on' : ''}`} />
-                  </span>
+                  </Avatar>
                   <span className="lb-name">
                     {player.name}
                     {player.id === playerId && <span className="lb-you"> (you)</span>}
                     {!player.connected && <span className="lb-you"> · away</span>}
                   </span>
+                  {typeof player.gamesPlayed === 'number' && player.gamesPlayed > 0 && (
+                    <span
+                      className="lb-record"
+                      title={`${player.gamesWon ?? 0} win${player.gamesWon === 1 ? '' : 's'} in ${player.gamesPlayed} game${player.gamesPlayed === 1 ? '' : 's'}`}
+                    >
+                      {player.gamesWon ?? 0}W · {player.gamesPlayed}G
+                    </span>
+                  )}
                   {player.isHost && <span className="ui-badge">Host</span>}
                 </li>
               ))}

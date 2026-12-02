@@ -28,6 +28,7 @@ interface Seed {
   actionsLeft?: number;
   cardsDrawnThisTurn?: boolean;
   players?: string[];
+  userIds?: Record<string, string>;
 }
 
 function createGame(seed: Seed = {}) {
@@ -47,8 +48,16 @@ function createGame(seed: Seed = {}) {
       discardPile: clone(seed.discardPile ?? []),
       pendingState: null as unknown,
     },
-    players: playerIds.map((id, position) => ({ id, name: id.toUpperCase(), position })),
-    results: [] as { tableKey: string; winnerKey: string }[],
+    players: playerIds.map((id, position) => ({
+      id,
+      name: id.toUpperCase(),
+      position,
+      userId: seed.userIds?.[id] ?? null,
+    })),
+    results: [] as { tableKey: string; winnerKey: string; winnerUserId?: string }[],
+    users: Object.fromEntries(
+      Object.values(seed.userIds ?? {}).map(uid => [uid, { id: uid, gamesPlayed: 0, gamesWon: 0 }])
+    ) as Record<string, { id: string; gamesPlayed: number; gamesWon: number }>,
     hands: {} as Record<string, AnyCard[]>,
     banks: {} as Record<string, AnyCard[]>,
     sets: {} as Record<string, PropertySet[]>,
@@ -83,6 +92,23 @@ function createGame(seed: Seed = {}) {
     gameResult: {
       create: async ({ data }: any) => {
         db.results.push(clone(data));
+        return {};
+      },
+    },
+    user: {
+      updateMany: async ({ where, data }: any) => {
+        for (const id of where?.id?.in ?? []) {
+          if (db.users[id] && data?.gamesPlayed?.increment) {
+            db.users[id].gamesPlayed += data.gamesPlayed.increment;
+          }
+        }
+        return {};
+      },
+      update: async ({ where, data }: any) => {
+        const user = db.users[where?.id];
+        if (user && data?.gamesWon?.increment) {
+          user.gamesWon += data.gamesWon.increment;
+        }
         return {};
       },
     },
@@ -1058,5 +1084,152 @@ describe('A player who has left', () => {
     expect(ids(db.sets.p2[0].properties)).toEqual(['b2']);
     expect(ids(db.hands.p1)).toEqual(['jsn-1']);
     expect(engine.getPendingActions()).toHaveLength(0);
+  });
+});
+
+describe('Auto-ending turns after three plays', () => {
+  it('advances the turn once all 3 cards have been played', async () => {
+    const { db, engine } = createGame({
+      hands: { p1: [money(1, 'm1'), money(2, 'm2'), money(3, 'm3')] },
+    });
+
+    await engine.playCard('p1', { cardId: 'm1' });
+    expect(await engine.endTurnIfDone()).toBeNull();
+    expect(db.game.currentPlayerId).toBe('p1');
+
+    await engine.playCard('p1', { cardId: 'm2' });
+    expect(await engine.endTurnIfDone()).toBeNull();
+    expect(db.game.currentPlayerId).toBe('p1');
+
+    await engine.playCard('p1', { cardId: 'm3' });
+    expect(await engine.endTurnIfDone()).toBe('p2');
+    expect(db.game.currentPlayerId).toBe('p2');
+    expect(db.game.actionsLeft).toBe(3);
+    expect(db.game.cardsDrawnThisTurn).toBe(false);
+  });
+
+  it('waits until a pending payment or steal on the 3rd play finishes, then ends the turn', async () => {
+    const { db, engine } = createGame({
+      hands: { p1: [action(ActionType.DEBT_COLLECTOR, 'debt')] },
+      banks: { p2: [money(5, 'm5')] },
+      actionsLeft: 1,
+    });
+
+    const result = await engine.playCard('p1', { cardId: 'debt', targetPlayerId: 'p2' });
+    expect(db.game.actionsLeft).toBe(0);
+    expect(await engine.endTurnIfDone()).toBeNull();
+    expect(db.game.currentPlayerId).toBe('p1');
+
+    await engine.payPendingAction('p2', result.actionRequest.actionId, ['m5']);
+    expect(await engine.endTurnIfDone()).toBe('p2');
+    expect(db.game.currentPlayerId).toBe('p2');
+  });
+
+  it('waits for discarding down to 7 cards after Pass Go on the 3rd play', async () => {
+    const { db, engine } = createGame({
+      hands: {
+        p1: [
+          action(ActionType.PASS_GO, 'pass-go', 1),
+          money(1, 'h1'),
+          money(1, 'h2'),
+          money(1, 'h3'),
+          money(1, 'h4'),
+          money(1, 'h5'),
+          money(1, 'h6'),
+          money(1, 'h7'),
+        ],
+      },
+      drawPile: [money(2, 'd1'), money(3, 'd2')],
+      actionsLeft: 1,
+    });
+
+    // Starts with 8, plays Pass Go (-1 +2 = 9 cards, 0 actions left)
+    await engine.playCard('p1', { cardId: 'pass-go' });
+    expect(db.hands.p1).toHaveLength(9);
+    expect(await engine.endTurnIfDone()).toBeNull();
+    expect(db.game.currentPlayerId).toBe('p1');
+
+    // Discard one -> 8 cards, still over limit
+    await engine.discardCard('p1', 'h1');
+    expect(await engine.endTurnIfDone()).toBeNull();
+    expect(db.game.currentPlayerId).toBe('p1');
+
+    // Discard second -> 7 cards, turn auto-ends
+    await engine.discardCard('p1', 'h2');
+    expect(await engine.endTurnIfDone()).toBe('p2');
+    expect(db.game.currentPlayerId).toBe('p2');
+  });
+
+  it('does not advance the turn if the 3rd play won the game', async () => {
+    const { db, engine } = createGame({
+      hands: { p1: [prop(PropertyColor.BLUE, 'b2')] },
+      sets: {
+        p1: [
+          set(PropertyColor.BROWN, [prop(PropertyColor.BROWN, 'br1'), prop(PropertyColor.BROWN, 'br2')]),
+          set(PropertyColor.UTILITY, [prop(PropertyColor.UTILITY, 'u1'), prop(PropertyColor.UTILITY, 'u2')]),
+          set(PropertyColor.BLUE, [prop(PropertyColor.BLUE, 'b1')]),
+        ],
+      },
+      actionsLeft: 1,
+    });
+
+    await engine.playCard('p1', { cardId: 'b2' });
+    expect(await engine.checkWinner()).toBe('p1');
+    expect(await engine.endTurnIfDone()).toBeNull();
+    expect(db.game.status).toBe('COMPLETED');
+    expect(db.game.currentPlayerId).toBe('p1');
+  });
+
+  it('auto-ends after Double The Rent + Rent uses the last 2 plays and payments resolve', async () => {
+    const { db, engine } = createGame({
+      hands: {
+        p1: [
+          action(ActionType.DOUBLE_THE_RENT, 'double', 1),
+          rent('rent-blue', [PropertyColor.BLUE, PropertyColor.GREEN]),
+        ],
+      },
+      sets: { p1: [set(PropertyColor.BLUE, [prop(PropertyColor.BLUE, 'b1')])] },
+      banks: { p2: [money(10, 'm10')], p3: [money(10, 'm10b')] },
+      actionsLeft: 2,
+    });
+
+    const result = await engine.playCard('p1', {
+      cardId: 'rent-blue',
+      rentColor: PropertyColor.BLUE,
+      doubleRentCardId: 'double',
+    });
+    expect(db.game.actionsLeft).toBe(0);
+    expect(await engine.endTurnIfDone()).toBeNull();
+
+    await engine.payPendingAction('p2', result.actionRequests[0].actionId, ['m10']);
+    expect(await engine.endTurnIfDone()).toBeNull();
+
+    await engine.payPendingAction('p3', result.actionRequests[1].actionId, ['m10b']);
+    expect(await engine.endTurnIfDone()).toBe('p2');
+    expect(db.game.currentPlayerId).toBe('p2');
+  });
+});
+
+describe('Signed-in player scoring', () => {
+  it('records gamesPlayed for every signed-in player and gamesWon for a signed-in winner', async () => {
+    const { db, engine } = createGame({
+      players: ['p1', 'p2', 'p3'],
+      userIds: { p1: 'user-1', p2: 'user-2' }, // p3 is a guest
+      hands: { p1: [prop(PropertyColor.BLUE, 'b2')] },
+      sets: {
+        p1: [
+          set(PropertyColor.BROWN, [prop(PropertyColor.BROWN, 'br1'), prop(PropertyColor.BROWN, 'br2')]),
+          set(PropertyColor.UTILITY, [prop(PropertyColor.UTILITY, 'u1'), prop(PropertyColor.UTILITY, 'u2')]),
+          set(PropertyColor.BLUE, [prop(PropertyColor.BLUE, 'b1')]),
+        ],
+      },
+    });
+
+    await engine.playCard('p1', { cardId: 'b2' });
+    expect(await engine.checkWinner()).toBe('p1');
+
+    expect(db.results).toEqual([{ tableKey: 'p1\np2\np3', winnerKey: 'p1', winnerUserId: 'user-1' }]);
+    expect(db.users['user-1']).toEqual({ id: 'user-1', gamesPlayed: 1, gamesWon: 1 });
+    expect(db.users['user-2']).toEqual({ id: 'user-2', gamesPlayed: 1, gamesWon: 0 });
   });
 });

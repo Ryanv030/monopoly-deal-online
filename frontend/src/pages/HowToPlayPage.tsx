@@ -190,7 +190,7 @@ export default function HowToPlayPage() {
                 <li>
                   <span className="lp-num">2</span>
                   <h3>Play up to 3</h3>
-                  <p>Bank a card, lay down a property or play an action. Each one uses a play. You can stop early.</p>
+                  <p>Bank a card, lay down a property or play an action. Each one uses a play. Playing your third card ends your turn automatically, or you can stop early.</p>
                 </li>
                 <li>
                   <span className="lp-num">3</span>
@@ -394,8 +394,8 @@ export default function HowToPlayPage() {
                   Everyone else waits until you answer.
                 </li>
                 <li>
-                  <strong>Keeping up.</strong> The game log shows every move. Click someone’s set to see the cards in it. A
-                  chime plays when your turn starts; turn it off with Sound in the top corner.
+                  <strong>Keeping up.</strong> The game log shows every move. Click someone’s set to see the cards in it.
+                  Sound effects play when your turn starts, when an action targets you and when steals happen; turn them off with Sound in the top corner.
                 </li>
                 <li>
                   <strong>Refreshing or dropping out.</strong> Your seat is kept, so reopen the link to carry on. If someone

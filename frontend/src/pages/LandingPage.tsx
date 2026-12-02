@@ -1,8 +1,11 @@
 import { useState, useEffect, useRef } from 'react';
 import type { CSSProperties, FormEvent } from 'react';
 import { useGameStore } from '../store/gameStore';
+import { useAuthStore } from '../store/authStore';
 import Card from '../components/Card';
 import SiteHeader, { REPO_URL } from '../components/SiteHeader';
+import Avatar from '../components/Avatar';
+import GoogleSignInButton from '../components/GoogleSignInButton';
 import { HAND } from '../utils/sampleHand';
 import TipLink from '../components/TipLink';
 
@@ -25,11 +28,25 @@ interface LandingPageProps {
 }
 
 export default function LandingPage({ prefilledRoomCode }: LandingPageProps) {
-  const [playerName, setPlayerName] = useState('');
+  const { user, googleClientId, signingIn, error: authError, signInWithGoogle, updateDisplayName, signOut } = useAuthStore();
+  const [playerName, setPlayerName] = useState(() => user?.displayName ?? '');
   const [roomCode, setRoomCode] = useState('');
   const nameRef = useRef<HTMLInputElement>(null);
+  const lastAutofilledName = useRef<string>(user?.displayName ?? '');
 
   const { createRoom, joinRoom, lastError } = useGameStore();
+
+  // Pre-fill the name box when signing in with Google (unless the user already typed another name)
+  useEffect(() => {
+    if (!user) return;
+    setPlayerName(current => {
+      if (!current.trim() || current === lastAutofilledName.current) {
+        lastAutofilledName.current = user.displayName;
+        return user.displayName;
+      }
+      return current;
+    });
+  }, [user]);
 
   useEffect(() => {
     if (!prefilledRoomCode) return;
@@ -39,26 +56,37 @@ export default function LandingPage({ prefilledRoomCode }: LandingPageProps) {
         const session = JSON.parse(storedSession);
         // This player already has a seat here; the app is reconnecting them
         if (session.roomCode === prefilledRoomCode.toUpperCase()) return;
-        if (session.playerName) setPlayerName(session.playerName);
+        if (session.playerName && !user) setPlayerName(session.playerName);
       } catch (e) {
         console.error('Error parsing stored session:', e);
       }
     }
     setRoomCode(prefilledRoomCode.toUpperCase());
     nameRef.current?.focus();
-  }, [prefilledRoomCode]);
+  }, [prefilledRoomCode, user]);
 
   const name = playerName.trim();
   const code = roomCode.trim().toUpperCase();
   const invited = !!prefilledRoomCode && code === prefilledRoomCode.toUpperCase();
+  const winPct = user && user.gamesPlayed > 0 ? Math.round((user.gamesWon / user.gamesPlayed) * 100) : null;
+
+  const syncProfileName = () => {
+    if (user && name && name !== user.displayName) {
+      void updateDisplayName(name);
+    }
+  };
 
   const create = (e?: FormEvent) => {
     e?.preventDefault();
-    if (name) createRoom(name);
+    if (!name) return;
+    syncProfileName();
+    createRoom(name);
   };
   const join = (e?: FormEvent) => {
     e?.preventDefault();
-    if (name && code) joinRoom(code, name);
+    if (!name || !code) return;
+    syncProfileName();
+    joinRoom(code, name);
   };
 
   return (
@@ -71,13 +99,36 @@ export default function LandingPage({ prefilledRoomCode }: LandingPageProps) {
 
       <section className="lp-hero">
         <div className="lp-copy">
-          <span className="lp-pill">Free · 2 to 5 players · No sign-up</span>
+          <span className="lp-pill">Free · 2 to 5 players · No sign-up needed</span>
           <h1>Monopoly Deal,<br />online with friends.</h1>
           <p className="lp-lede">
             Make a room, send the code, and play at the same table from anywhere. Every rule is handled for you.
           </p>
 
           <div className="ui-pane lp-form">
+            {user && (
+              <div className="lp-account">
+                <Avatar name={user.displayName} avatarUrl={user.avatarUrl} className="lp-account-avatar" />
+                <div className="lp-account-meta">
+                  <strong className="lp-account-name">{user.displayName}</strong>
+                  <span className="lp-account-stats">
+                    {user.gamesPlayed > 0
+                      ? `${user.gamesWon} win${user.gamesWon === 1 ? '' : 's'} · ${user.gamesPlayed} game${user.gamesPlayed === 1 ? '' : 's'} · ${winPct}%`
+                      : 'Signed in · wins and stats tracked'}
+                  </span>
+                </div>
+                <button
+                  type="button"
+                  className="lp-signout"
+                  onClick={() => {
+                    signOut();
+                    lastAutofilledName.current = '';
+                  }}
+                >
+                  Sign out
+                </button>
+              </div>
+            )}
             {invited && (
               <p className="lp-invite">
                 You're invited to room <strong>{code}</strong>. Add your name and join.
@@ -127,8 +178,18 @@ export default function LandingPage({ prefilledRoomCode }: LandingPageProps) {
                 Join
               </button>
             </form>
+            {!user && googleClientId && (
+              <>
+                <div className="lp-or">or sign in to track your wins</div>
+                <GoogleSignInButton
+                  clientId={googleClientId}
+                  onCredential={signInWithGoogle}
+                  disabled={signingIn}
+                />
+              </>
+            )}
             {!invited && code && !name && <p className="lp-hint">Add your name above to join.</p>}
-            {lastError && <p className="lp-error" role="alert">{lastError}</p>}
+            {(lastError || authError) && <p className="lp-error" role="alert">{lastError || authError}</p>}
           </div>
         </div>
 

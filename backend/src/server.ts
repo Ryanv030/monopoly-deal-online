@@ -7,6 +7,15 @@ import { PrismaClient } from '@prisma/client';
 import { SocketEvents } from '../../shared/types';
 import { GameManager } from './game/GameManager';
 import { LIMITS, RateLimiter, Counter, clientIp, cleanName, cleanRoomCode, isId } from './abuse';
+import {
+  bearerToken,
+  defaultDisplayName,
+  googleClientId,
+  signSessionToken,
+  toAuthUser,
+  verifyGoogleIdToken,
+  verifySessionToken,
+} from './auth';
 
 dotenv.config();
 
@@ -24,7 +33,7 @@ const clientOrigins = (process.env.CLIENT_URL || 'http://localhost:5173')
 const corsOptions = {
   origin: clientOrigins,
   credentials: true,
-  methods: ['GET', 'POST', 'PUT', 'DELETE', 'OPTIONS'],
+  methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
   allowedHeaders: ['Content-Type', 'Authorization'],
 };
 
@@ -49,6 +58,7 @@ const openConnections = new Counter();
 const roomsByIp = new RateLimiter(LIMITS.roomsPerIp, LIMITS.roomWindowMs);
 const roomsByEveryone = new RateLimiter(LIMITS.rooms, LIMITS.roomWindowMs);
 const joinsByIp = new RateLimiter(LIMITS.joinsPerIp, 60 * 1000);
+const authByIp = new RateLimiter(30, 60 * 1000);
 const eventsBySocket = new RateLimiter(LIMITS.eventsPerSocket, LIMITS.eventWindowMs);
 
 io.use((socket, next) => {
@@ -61,6 +71,7 @@ io.use((socket, next) => {
     return next(new Error('Too many tabs open from your network. Close a few and try again.'));
   }
   socket.data.ip = ip;
+  socket.data.userId = verifySessionToken(socket.handshake.auth?.token);
   openConnections.add(ip);
   socket.on('disconnect', () => {
     openConnections.remove(ip);
@@ -84,6 +95,107 @@ app.get('/test-cors', (req, res) => {
   });
 });
 
+// ---------- Optional Google sign-in and player profile ----------
+
+app.get('/auth/config', (_req, res) => {
+  res.json({ googleClientId: googleClientId() });
+});
+
+app.post('/auth/google', async (req, res) => {
+  const ip = clientIp(req.headers, req.socket.remoteAddress);
+  if (!authByIp.take(ip)) {
+    res.status(429).json({ error: `Too many sign-in tries. Wait ${authByIp.retryAfter(ip)} seconds and try again.` });
+    return;
+  }
+
+  const clientId = googleClientId();
+  if (!clientId) {
+    res.status(503).json({ error: 'Google sign-in is not configured on this server.' });
+    return;
+  }
+
+  try {
+    const identity = await verifyGoogleIdToken(req.body?.credential, clientId);
+    const existing = await prisma.user.findUnique({ where: { googleId: identity.googleId } });
+    const user = existing
+      ? await prisma.user.update({
+          where: { id: existing.id },
+          data: {
+            email: identity.email,
+            avatarUrl: identity.avatarUrl,
+          },
+        })
+      : await prisma.user.create({
+          data: {
+            googleId: identity.googleId,
+            email: identity.email,
+            displayName: defaultDisplayName(identity.name, identity.givenName, identity.email),
+            avatarUrl: identity.avatarUrl,
+          },
+        });
+
+    const token = signSessionToken(user.id);
+    res.json({ token, user: toAuthUser(user) });
+  } catch (error) {
+    console.error('Google sign-in failed:', error);
+    res.status(401).json({ error: error instanceof Error ? error.message : 'Google sign-in failed' });
+  }
+});
+
+app.get('/auth/me', async (req, res) => {
+  const token = bearerToken(req.headers.authorization);
+  if (!token) {
+    res.json({ user: null });
+    return;
+  }
+
+  const userId = verifySessionToken(token);
+  if (!userId) {
+    res.status(401).json({ error: 'Session expired' });
+    return;
+  }
+
+  try {
+    const user = await prisma.user.findUnique({ where: { id: userId } });
+    if (!user) {
+      res.status(401).json({ error: 'Account not found' });
+      return;
+    }
+    res.json({ user: toAuthUser(user) });
+  } catch (error) {
+    console.error('Failed to load profile:', error);
+    res.status(500).json({ error: 'Could not load your profile' });
+  }
+});
+
+app.patch('/auth/profile', async (req, res) => {
+  const token = bearerToken(req.headers.authorization);
+  const userId = verifySessionToken(token);
+  if (!userId) {
+    res.status(401).json({ error: 'Sign in first' });
+    return;
+  }
+
+  let displayName: string;
+  try {
+    displayName = cleanName(req.body?.displayName);
+  } catch (error) {
+    res.status(400).json({ error: (error as Error).message });
+    return;
+  }
+
+  try {
+    const user = await prisma.user.update({
+      where: { id: userId },
+      data: { displayName },
+    });
+    res.json({ user: toAuthUser(user) });
+  } catch (error) {
+    console.error('Failed to update profile:', error);
+    res.status(500).json({ error: 'Could not save your name' });
+  }
+});
+
 // Sends every connected player in the room their own view of the game
 async function broadcastState(roomCode: string) {
   const players = await gameManager.getPlayersInRoom(roomCode);
@@ -94,13 +206,18 @@ async function broadcastState(roomCode: string) {
   }
 }
 
-// After any move: check for a winner, send out the log lines and the new state
+// After any move: check for a winner, auto-end if all 3 plays are done,
+// then send out the log lines and the new state
 async function publish(roomCode: string) {
   const winner = await gameManager.checkWinCondition(roomCode);
+  const autoNextPlayerId = winner ? null : await gameManager.endTurnIfDone(roomCode);
   for (const line of gameManager.drainLog(roomCode)) {
     io.to(roomCode).emit('game-log', line);
   }
   await broadcastState(roomCode);
+  if (autoNextPlayerId) {
+    io.to(roomCode).emit('turn-changed', autoNextPlayerId);
+  }
   if (winner) {
     io.to(roomCode).emit('game-won', winner);
   }
@@ -163,6 +280,10 @@ io.on('connection', (socket) => {
     });
   };
 
+  socket.on('authenticate', (data) => {
+    socket.data.userId = verifySessionToken(data?.token);
+  });
+
   socket.on('create-room', async (data) => {
     let playerName: string;
     try {
@@ -182,7 +303,7 @@ io.on('connection', (socket) => {
       return;
     }
     try {
-      const result = await gameManager.createRoom(socket.id, playerName);
+      const result = await gameManager.createRoom(socket.id, playerName, socket.data.userId ?? null);
       socket.join(result.roomCode);
       socket.emit('room-created', result);
       
@@ -201,7 +322,7 @@ io.on('connection', (socket) => {
       const roomCode = cleanRoomCode(data?.roomCode);
       const playerName = cleanName(data?.playerName);
       const player = await gameManager.runExclusive(roomCode, () =>
-        gameManager.joinRoom(socket.id, roomCode, playerName)
+        gameManager.joinRoom(socket.id, roomCode, playerName, socket.data.userId ?? null)
       );
       socket.join(roomCode);
 
@@ -395,7 +516,7 @@ async function cleanUp() {
   } catch (error) {
     console.error('Could not delete old games:', error);
   }
-  for (const limiter of [roomsByIp, roomsByEveryone, joinsByIp, eventsBySocket]) limiter.sweep();
+  for (const limiter of [roomsByIp, roomsByEveryone, joinsByIp, authByIp, eventsBySocket]) limiter.sweep();
 }
 
 // No browser is connected yet, so nobody should be shown as online

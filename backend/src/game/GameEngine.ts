@@ -1781,6 +1781,45 @@ export class GameEngine {
     return this.passTurn(game, playerId, 'end-turn', `${await this.nameOf(playerId)} ended their turn`);
   }
 
+  /**
+   * Ends the current player's turn automatically once all 3 plays are used,
+   * nothing they played is waiting on an answer, and their hand is at or under
+   * the 7-card limit. Returns the next player's id if the turn ended.
+   */
+  async endTurnIfDone(): Promise<string | null> {
+    const game = await this.prisma.game.findUnique({
+      where: { id: this.gameId },
+      include: { players: { orderBy: { position: 'asc' } } },
+    });
+
+    if (
+      !game ||
+      game.status !== 'IN_PROGRESS' ||
+      game.winnerId ||
+      !game.currentPlayerId ||
+      !game.cardsDrawnThisTurn ||
+      game.actionsLeft > 0
+    ) {
+      return null;
+    }
+
+    if (this.getPendingActions().some(a => a.fromPlayerId === game.currentPlayerId)) {
+      return null;
+    }
+
+    const hand = await this.getHand(game.currentPlayerId);
+    if (hand.length > MAX_HAND_SIZE) {
+      return null;
+    }
+
+    return this.passTurn(
+      game,
+      game.currentPlayerId,
+      'end-turn',
+      `${await this.nameOf(game.currentPlayerId)} ended their turn`
+    );
+  }
+
   private async passTurn(
     game: { turnNumber: number; players: { id: string }[] },
     playerId: string,
@@ -1851,7 +1890,7 @@ export class GameEngine {
           },
         });
         if (won.count === 0) return null;
-        await this.recordWin(player.name, game.players.map(p => p.name));
+        await this.recordWin(player, game.players);
 
         this.pendingActions.clear();
         this.doubleRentActive = false;
@@ -1866,18 +1905,45 @@ export class GameEngine {
   }
 
   /**
-   * Adds the win to the group's running score. The game is already over by
-   * now, so a failure here is logged and the game carries on.
+   * Adds the win to the group's running score and updates lifetime stats for
+   * any signed-in players. The game is already over by now, so a failure here
+   * is logged and the game carries on.
    */
-  private async recordWin(winnerName: string, playerNames: string[]) {
+  private async recordWin(
+    winner: { name: string; userId?: string | null },
+    players: { name: string; userId?: string | null }[]
+  ) {
     try {
-      const key = tableKey(playerNames);
-      if (!key) return;
-      await this.prisma.gameResult.create({
-        data: { tableKey: key, winnerKey: nameKey(winnerName) },
-      });
+      const key = tableKey(players.map(p => p.name));
+      if (key) {
+        const data: { tableKey: string; winnerKey: string; winnerUserId?: string } = {
+          tableKey: key,
+          winnerKey: nameKey(winner.name),
+        };
+        if (winner.userId) data.winnerUserId = winner.userId;
+        await this.prisma.gameResult.create({ data });
+      }
     } catch (error) {
       console.error('Could not save the win to the score:', error);
+    }
+
+    try {
+      if (!this.prisma.user) return;
+      const participantUserIds = [...new Set(players.map(p => p.userId).filter((id): id is string => !!id))];
+      if (participantUserIds.length > 0) {
+        await this.prisma.user.updateMany({
+          where: { id: { in: participantUserIds } },
+          data: { gamesPlayed: { increment: 1 } },
+        });
+      }
+      if (winner.userId) {
+        await this.prisma.user.update({
+          where: { id: winner.userId },
+          data: { gamesWon: { increment: 1 } },
+        });
+      }
+    } catch (error) {
+      console.error('Could not update signed-in player stats:', error);
     }
   }
 }

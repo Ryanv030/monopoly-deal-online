@@ -15,6 +15,7 @@ import type {
 } from '../../../shared/types';
 import type { Edition } from '../../../shared/edition';
 import { setEdition } from '../utils/edition';
+import { useAuthStore } from './authStore';
 
 const MAX_LOG_LINES = 30;
 
@@ -135,6 +136,7 @@ export const useGameStore = create<GameStore>((set, get) => ({
     const socket = io(BACKEND_URL, {
       transports: ['websocket', 'polling'],
       withCredentials: true,
+      auth: cb => cb({ token: useAuthStore.getState().token }),
     });
     
     socket.on('connect', () => {
@@ -265,6 +267,7 @@ export const useGameStore = create<GameStore>((set, get) => ({
 
     socket.on('game-won', (winnerId: string) => {
       console.log('Game won by:', winnerId);
+      void useAuthStore.getState().refreshUser();
     });
     
     socket.on('error', (message: string) => {
@@ -500,3 +503,12 @@ export const useGameStore = create<GameStore>((set, get) => ({
 // Card names arrive already in the edition; money and the railroad set's name
 // are drawn from it, so it is kept up to date before anything renders.
 useGameStore.subscribe(state => setEdition(state.gameState?.edition ?? 'US'));
+
+// Keep the live socket's user identity in sync when signing in or out.
+useAuthStore.subscribe((state, prev) => {
+  if (state.token === prev.token) return;
+  const socket = useGameStore.getState().socket;
+  if (socket?.connected) {
+    socket.emit('authenticate', { token: state.token });
+  }
+});

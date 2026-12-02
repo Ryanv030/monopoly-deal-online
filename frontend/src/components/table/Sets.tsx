@@ -1,5 +1,6 @@
 import type { CSSProperties, ReactNode } from 'react';
 import Card from '../Card';
+import Avatar from '../Avatar';
 import CardBack from '../cards/CardBack';
 import { Pips } from '../cards/shared/parts';
 import type { AnyCard, Player, PropertySet } from '../../../../shared/types';
@@ -170,8 +171,15 @@ export function Seat({
   return (
     <div className="rt-seat">
       <HandBacks count={player.handCount} />
-      <div className={`rt-chip ui-pane ${isTurn ? 'is-turn' : ''} ${away ? 'is-away' : ''}`}>
-        <span className={`rt-avatar ${away ? 'is-away' : ''}`} aria-hidden="true">{player.name.charAt(0).toUpperCase()}</span>
+      <div
+        className={`rt-chip ui-pane ${isTurn ? 'is-turn' : ''} ${away ? 'is-away' : ''}`}
+        title={
+          typeof player.gamesPlayed === 'number' && player.gamesPlayed > 0
+            ? `${player.name} · ${player.gamesWon ?? 0} win${player.gamesWon === 1 ? '' : 's'} in ${player.gamesPlayed} game${player.gamesPlayed === 1 ? '' : 's'}`
+            : undefined
+        }
+      >
+        <Avatar name={player.name} avatarUrl={player.avatarUrl} className={`rt-avatar ${away ? 'is-away' : ''}`} />
         <span className="min-w-0">
           <span className="rt-chip-name block">{player.name}</span>
           <span className="rt-chip-sub block">
