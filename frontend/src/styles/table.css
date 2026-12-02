@@ -208,6 +208,21 @@
 .ui-dialog p:not(.card-face *) { font-size: 14px; line-height: 20px; color: var(--felt-light-11); }
 .ui-dialog .ui-label { margin: 14px 0 8px; font-size: 12px; font-weight: 600; color: var(--felt-light-11); }
 .ui-dialog-foot { display: flex; align-items: center; justify-content: flex-end; gap: 8px; margin-top: 18px; }
+/* The card a steal would take, inside the set it sits in */
+.ui-taken { position: relative; border-radius: 9px; box-shadow: 0 0 0 3px var(--brick-light-9); }
+.ui-kept { opacity: 0.6; }
+.ui-taken-tag {
+  position: absolute; left: 50%; bottom: -9px; transform: translateX(-50%);
+  padding: 1px 7px; border-radius: 999px; background: var(--brick-light-9); color: var(--white);
+  font-size: 10.5px; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase;
+}
+/* A question tucked away so the table can be seen: no backdrop, nothing covered */
+.ui-peek-bar {
+  position: fixed; top: 12px; left: 50%; transform: translateX(-50%); z-index: 60;
+  display: flex; align-items: center; gap: 14px; max-width: calc(100vw - 32px);
+  padding: 8px 8px 8px 16px; font-family: 'Inter', system-ui, sans-serif; font-size: 14px; font-weight: 600;
+  animation: ui-fade 0.15s ease-out both;
+}
 @keyframes ui-fade { from { opacity: 0; } }
 @keyframes ui-rise { from { opacity: 0; transform: translateY(8px) scale(0.98); } }
 
