@@ -1119,6 +1119,36 @@ describe('Rent Cards', () => {
 });
 
 describe('Payment System', () => {
+  it('joins the two halves of a set once a card paid away leaves both unfinished', async () => {
+    const engine = createGameEngine();
+    const debtorId = 'player-1';
+    const creditorId = 'player-2';
+    const ventnor = createPropertyCard(PropertyColor.YELLOW, 'Ventnor Avenue', 'ventnor');
+    const atlantic = createPropertyCard(PropertyColor.YELLOW, 'Atlantic Avenue', 'atlantic');
+    const wild = createPropertyWildcard([PropertyColor.RED, PropertyColor.YELLOW], 3, 'wild-red-yellow');
+    const marvin = createPropertyCard(PropertyColor.YELLOW, 'Marvin Gardens', 'marvin');
+    const sets = [
+      { ...createPropertySet(PropertyColor.YELLOW, [ventnor, atlantic, wild]), id: 'full-yellow' },
+      { ...createPropertySet(PropertyColor.YELLOW, [marvin]), id: 'extra-yellow' },
+    ];
+
+    mockPrisma.playerBank.findUnique.mockResolvedValue({ cards: [], total: 0 });
+    mockPrisma.playerProperties.findUnique.mockImplementation(({ where }) =>
+      Promise.resolve({ propertySets: where.playerId === debtorId ? sets : [] })
+    );
+    mockPrisma.playerBank.update.mockResolvedValue({});
+    mockPrisma.playerProperties.update.mockResolvedValue({});
+    mockPrisma.gameAction.create.mockResolvedValue({});
+
+    await engine.resolvePayment(debtorId, creditorId, 3, ['wild-red-yellow']);
+
+    const saved = mockPrisma.playerProperties.update.mock.calls
+      .find(([args]) => args.where.playerId === debtorId)![0].data.propertySets as PropertySet[];
+    expect(saved).toHaveLength(1);
+    expect(saved[0].properties.map(c => c.id).sort()).toEqual(['atlantic', 'marvin', 'ventnor']);
+    expect(saved[0].isComplete).toBe(true);
+  });
+
   it('should transfer cards from debtor to creditor', async () => {
     const engine = createGameEngine();
     const debtorId = 'player-1';
@@ -1201,6 +1231,46 @@ describe('Payment System', () => {
 // ============================================================================
 
 describe('Win Condition', () => {
+  it('joins a yellow set saved split in two and counts the win', async () => {
+    const engine = createGameEngine();
+    const blue = createPropertySet(PropertyColor.BLUE, [
+      createPropertyCard(PropertyColor.BLUE, 'Park Place', 'park'),
+      createPropertyCard(PropertyColor.BLUE, 'Boardwalk', 'boardwalk'),
+    ]);
+    const green = createPropertySet(PropertyColor.GREEN, [
+      createPropertyCard(PropertyColor.GREEN, 'Pacific', 'pacific'),
+      createPropertyCard(PropertyColor.GREEN, 'North Carolina', 'nc'),
+      createPropertyCard(PropertyColor.GREEN, 'Pennsylvania', 'penn'),
+    ]);
+    const yellowA = { ...createPropertySet(PropertyColor.YELLOW, [
+      createPropertyCard(PropertyColor.YELLOW, 'Marvin Gardens', 'marvin'),
+      createPropertyWildcard([PropertyColor.WILD], 0, 'any-colour'),
+    ]), id: 'yellow-a' };
+    const yellowB = { ...createPropertySet(PropertyColor.YELLOW, [
+      createPropertyCard(PropertyColor.YELLOW, 'Ventnor Avenue', 'ventnor'),
+      createPropertyCard(PropertyColor.YELLOW, 'Atlantic Avenue', 'atlantic'),
+    ]), id: 'yellow-b' };
+    // The any-colour wild can be yellow
+    (yellowA.properties[1] as PropertyWildcard).colors = Object.values(PropertyColor).filter(c => c !== PropertyColor.WILD);
+
+    let saved: PropertySet[] = [];
+    mockPrisma.game.findUnique.mockResolvedValue({
+      id: 'test-game-id',
+      players: [{ id: 'player-1', name: 'Ryan', properties: { propertySets: [yellowA, blue, yellowB, green] } }],
+    });
+    mockPrisma.playerProperties.update.mockImplementation(({ data }) => {
+      saved = data.propertySets;
+      return Promise.resolve({});
+    });
+    mockPrisma.playerProperties.findUnique.mockImplementation(() => Promise.resolve({ propertySets: saved }));
+    mockPrisma.game.updateMany.mockResolvedValue({ count: 1 });
+
+    expect(await engine.checkWinner()).toBe('player-1');
+    const yellows = saved.filter(set => set.color === PropertyColor.YELLOW);
+    expect(yellows.map(set => set.properties.length).sort()).toEqual([1, 3]);
+    expect(yellows.find(set => set.properties.length === 3)!.isComplete).toBe(true);
+  });
+
   it('should detect winner with 3 complete sets of different colors', async () => {
     const engine = createGameEngine();
 

@@ -290,6 +290,8 @@ export class GameEngine {
   }
 
   private async saveSets(playerId: string, sets: PropertySet[]) {
+    this.joinUnfinishedSets(sets);
+
     // A house or hotel left behind on a set with no properties has nowhere to
     // sit, so it moves to its owner's bank.
     const stranded: AnyCard[] = [];
@@ -312,6 +314,41 @@ export class GameEngine {
         `${await this.nameOf(playerId)}'s ${stranded.map(c => this.describeCard(c)).join(' and ')} moved to their bank`
       );
     }
+  }
+
+  /**
+   * Unfinished sets of the same color become one. A second set of a color is
+   * only started when the first is full, so when a card leaves the full one
+   * (paid, stolen or flipped), the two halves belong together again. The set
+   * keeping a house or hotel, then the biggest, takes in the others' cards.
+   */
+  private joinUnfinishedSets(sets: PropertySet[]) {
+    const byColor = new Map<PropertyColor, PropertySet[]>();
+    for (const set of sets) {
+      if (set.properties.length === 0 || set.properties.length >= set.maxSize) continue;
+      byColor.set(set.color, [...(byColor.get(set.color) ?? []), set]);
+    }
+    for (const group of byColor.values()) {
+      if (group.length < 2) continue;
+      const built = (set: PropertySet) => (set.hasHouse || set.hasHotel ? 1 : 0);
+      group.sort((a, b) => built(b) - built(a) || b.properties.length - a.properties.length);
+      let into = 0;
+      for (let from = 1; from < group.length; from++) {
+        while (group[from].properties.length > 0) {
+          while (into < from && group[into].properties.length >= group[into].maxSize) into++;
+          if (into >= from) break;
+          group[into].properties.push(group[from].properties.shift()!);
+        }
+      }
+    }
+  }
+
+  /** Two unfinished sets of one color, which should be one. */
+  private hasSplitSets(sets: PropertySet[]): boolean {
+    const colors = sets
+      .filter(set => set.properties.length > 0 && set.properties.length < set.maxSize)
+      .map(set => set.color);
+    return new Set(colors).size < colors.length;
   }
 
   private removeBuildings(set: PropertySet) {
@@ -1875,7 +1912,12 @@ export class GameEngine {
     if (game.winnerId) return null;
 
     for (const player of game.players) {
-      const propertySets = (player.properties?.propertySets as unknown as PropertySet[]) || [];
+      let propertySets = (player.properties?.propertySets as unknown as PropertySet[]) || [];
+      // Sets saved split in two before they were joined automatically are joined now
+      if (this.hasSplitSets(propertySets)) {
+        await this.saveSets(player.id, propertySets);
+        propertySets = await this.getSets(player.id);
+      }
       const completeSets = propertySets.filter(s => s.isComplete);
 
       // Win requires 3 complete sets of DIFFERENT colors
