@@ -62,6 +62,9 @@ export interface SoundReport {
   outcome: 'played' | 'woke-and-played' | 'never-woke' | 'sound-off' | 'no-audio' | 'state-changed';
   stateBefore: string;
   hidden: boolean;
+  focused: boolean;
+  /** The player's clock when it happened, to show any delay before it reached the server */
+  at: number;
 }
 let reporter: ((report: SoundReport) => void) | null = null;
 /** Sends each sound's outcome somewhere (the game server's logs). */
@@ -70,7 +73,14 @@ export function setSoundReporter(fn: ((report: SoundReport) => void) | null) {
 }
 function report(sound: string, outcome: SoundReport['outcome'], stateBefore: string) {
   try {
-    reporter?.({ sound, outcome, stateBefore, hidden: document.visibilityState !== 'visible' });
+    reporter?.({
+      sound,
+      outcome,
+      stateBefore,
+      hidden: document.visibilityState !== 'visible',
+      focused: document.hasFocus(),
+      at: Date.now(),
+    });
   } catch {
     // Reporting never gets in the way of the game
   }
@@ -146,6 +156,13 @@ export function keepSoundAwake() {
   const onReturn = () => {
     if (document.visibilityState === 'visible') wake(false);
   };
+  // Temporary: when Chrome hides, freezes or wakes the page
+  const note = (what: string) => () => report(`page ${what}`, 'state-changed', ctx?.state ?? 'none');
+  document.addEventListener('visibilitychange', () => note(document.visibilityState)());
+  document.addEventListener('freeze', note('frozen'));
+  document.addEventListener('resume', note('resumed'));
+  window.addEventListener('blur', note('lost focus'));
+  window.addEventListener('focus', note('got focus'));
   for (const type of ['pointerdown', 'keydown', 'touchend'] as const) {
     window.addEventListener(type, onInput, { capture: true, passive: true });
   }

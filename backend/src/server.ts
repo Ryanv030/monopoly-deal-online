@@ -286,9 +286,11 @@ io.on('connection', (socket) => {
     if (!report || typeof report !== 'object') return;
     const text = (value: unknown) => String(value ?? '').slice(0, 40);
     const ua = String(socket.handshake.headers['user-agent'] ?? '').slice(0, 160);
+    const at = Number(report.at);
+    const lag = Number.isFinite(at) ? `${((Date.now() - at) / 1000).toFixed(1)}s late` : 'no time';
     console.log(`Sound report: ${text(report.sound)} ${text(report.outcome)} ` +
-      `(audio was ${text(report.stateBefore)}, tab ${report.hidden ? 'hidden' : 'visible'}) ` +
-      `socket ${socket.id}, ${ua}`);
+      `(audio was ${text(report.stateBefore)}, tab ${report.hidden ? 'hidden' : 'visible'}, ` +
+      `${report.focused ? 'focused' : 'not focused'}, ${lag}) socket ${socket.id}, ${ua}`);
   });
 
   socket.on('authenticate', (data) => {
