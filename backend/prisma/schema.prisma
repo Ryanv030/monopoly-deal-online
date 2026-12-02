@@ -83,6 +83,9 @@ model User {
   gamesWon    Int      @default(0)
   // When the games from before the account was signed in were added to it
   pastWinsCountedAt DateTime?
+  // What that added, so it can be worked out again without counting twice
+  pastGamesAdded    Int       @default(0)
+  pastWinsAdded     Int       @default(0)
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt
 

@@ -254,6 +254,8 @@ export class GameManager {
       select: {
         id: true,
         createdAt: true,
+        pastGamesAdded: true,
+        pastWinsAdded: true,
         players: { select: { name: true, game: { select: { players: { select: { name: true } } } } } },
       },
     });
@@ -274,10 +276,13 @@ export class GameManager {
       const done = await this.prisma.$transaction(async tx => {
         const claimed = await tx.user.updateMany({
           where: { id: user.id, pastWinsCountedAt: null },
+          // Replaces what an earlier run added, if any
           data: {
             pastWinsCountedAt: new Date(),
-            gamesPlayed: { increment: played },
-            gamesWon: { increment: wonIds.length },
+            gamesPlayed: { increment: played - user.pastGamesAdded },
+            gamesWon: { increment: wonIds.length - user.pastWinsAdded },
+            pastGamesAdded: played,
+            pastWinsAdded: wonIds.length,
           },
         });
         if (claimed.count === 0) return false;
