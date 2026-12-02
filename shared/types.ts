@@ -151,6 +151,9 @@ export interface GameState {
   // id. The group is recognised by its names, so the score follows it from
   // room to room. Missing in the lobby, and when two players share a name.
   wins?: Record<string, number>;
+  // After a game ends: the players who have asked to play again. A new game
+  // starts once every player at the table has.
+  playAgainReady?: string[];
 }
 
 export interface PlayerGameView extends GameState {

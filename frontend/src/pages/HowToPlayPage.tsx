@@ -403,8 +403,8 @@ export default function HowToPlayPage() {
                   for them, money first, with no Just Say No.
                 </li>
                 <li>
-                  <strong>When it’s over.</strong> The winner’s sets stay on the table. Play again starts a fresh game with
-                  the same people.
+                  <strong>When it’s over.</strong> The winner’s sets stay on the table. A fresh game with the same people
+                  starts once everyone has pressed Play again.
                 </li>
               </ul>
             </Section>

@@ -41,6 +41,8 @@ export class GameManager {
   // Games won so far by each name, for each group of players that was looked
   // up. Emptied whenever a game is won, so it never shows an old score.
   private scores: Map<string, Promise<Map<string, number>>> = new Map();
+  // After a game ends, the players in each room who have asked to play again
+  private playAgainVotes: Map<string, Set<string>> = new Map();
 
   constructor(prisma: PrismaClient, io: Server) {
     this.prisma = prisma;
@@ -93,6 +95,7 @@ export class GameManager {
         if (result.count > 0) {
           deleted++;
           this.gameEngines.delete(game.roomCode);
+          this.playAgainVotes.delete(game.roomCode);
         }
       });
     }
@@ -504,10 +507,11 @@ export class GameManager {
   }
 
   /**
-   * A finished game starts again in the same room, with the same players and
-   * a fresh deck. Anyone at the table can start it.
+   * A player asks to play again. A finished game starts again in the same
+   * room, with the same players and a fresh deck, once every player at the
+   * table has asked. Returns true when the new game was dealt.
    */
-  async playAgain(roomCode: string, socketId: string) {
+  async playAgain(roomCode: string, socketId: string): Promise<boolean> {
     const game = await this.prisma.game.findUnique({
       where: { roomCode },
       include: { players: { orderBy: { position: 'asc' } } },
@@ -519,9 +523,15 @@ export class GameManager {
       throw new Error('This game is still going');
     }
     const playerId = this.socketToPlayer.get(socketId);
-    if (!game.players.some(p => p.id === playerId)) {
+    if (!playerId || !game.players.some(p => p.id === playerId)) {
       throw new Error('You are not in this game');
     }
+
+    const votes = this.playAgainVotes.get(roomCode) ?? new Set<string>();
+    votes.add(playerId);
+    this.playAgainVotes.set(roomCode, votes);
+    if (!game.players.every(p => votes.has(p.id))) return false;
+    this.playAgainVotes.delete(roomCode);
 
     // Clear the table from the last game
     for (const player of game.players) {
@@ -534,6 +544,7 @@ export class GameManager {
     this.gameEngines.delete(roomCode);
 
     await this.dealNewGame(roomCode, game);
+    return true;
   }
 
   /** The host picks which country's cards to play with, before the game starts. */
@@ -773,6 +784,7 @@ export class GameManager {
       log: engine?.getLog() ?? [],
       edition: editionOf(game),
       wins,
+      playAgainReady: game.status === 'COMPLETED' ? [...(this.playAgainVotes.get(roomCode) ?? [])] : undefined,
       myHand: (player.hand?.cards as unknown as AnyCard[]) || [],
       myBank: (player.bank?.cards as unknown as AnyCard[]) || [],
       myProperties: (player.properties?.propertySets as unknown as PropertySet[]) || [],

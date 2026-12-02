@@ -754,6 +754,13 @@ export default function GamePage() {
   // The running score for this group of players, in seat order
   const wins = gameState.wins;
   const score = wins ? players.map(p => ({ id: p.id, name: p.name, wins: wins[p.id] ?? 0 })) : null;
+  // A new game starts once everyone at the table has asked for one
+  const readyIds = gameState.playAgainReady ?? [];
+  const iWantAgain = readyIds.includes(me);
+  const notReady = players.filter(p => !readyIds.includes(p.id));
+  const othersReady = players.filter(p => p.id !== me && readyIds.includes(p.id));
+  const names = (list: { name: string }[]) =>
+    list.length <= 1 ? list[0]?.name ?? '' : `${list.slice(0, -1).map(p => p.name).join(', ')} and ${list[list.length - 1].name}`;
   const current = players.find(p => p.id === gameState.currentPlayerId);
   const promptIsPayment = !!myPrompt && myPrompt.type === 'payment' && myPrompt.targetPlayerId === me;
   const holdingUpGame = gameOver
@@ -1150,10 +1157,18 @@ export default function GamePage() {
                 Your record: {authUser.gamesWon} win{authUser.gamesWon === 1 ? '' : 's'} in {authUser.gamesPlayed} game{authUser.gamesPlayed === 1 ? '' : 's'}
               </p>
             )}
-            <p className="text-sm">Play again deals a new game to this table.</p>
+            <p className="text-sm">
+              {iWantAgain
+                ? `Waiting for ${names(notReady)} to agree to a new game.`
+                : othersReady.length > 0
+                  ? `${names(othersReady)} ${othersReady.length === 1 ? 'wants' : 'want'} to play again.`
+                  : 'Everyone at the table has to agree before a new game is dealt.'}
+            </p>
             <div className="ui-dialog-foot !justify-center">
               <button type="button" onClick={handleLeave} className="ui-btn ui-btn-secondary">Leave table</button>
-              <button type="button" onClick={playAgain} className="ui-btn ui-btn-primary">Play again</button>
+              <button type="button" onClick={playAgain} disabled={iWantAgain} className="ui-btn ui-btn-primary">
+                {iWantAgain ? 'Waiting…' : 'Play again'}
+              </button>
             </div>
             <p className="rt-tip">Enjoyed the game? <TipLink>Buy me a coffee</TipLink></p>
           </div>

@@ -394,9 +394,14 @@ io.on('connection', (socket) => {
         return;
       }
 
-      await gameManager.runExclusive(roomCode, () => gameManager.playAgain(roomCode, socket.id));
-      io.to(roomCode).emit('game-started');
-      await publish(roomCode);
+      const started = await gameManager.runExclusive(roomCode, () => gameManager.playAgain(roomCode, socket.id));
+      if (started) {
+        io.to(roomCode).emit('game-started');
+        await publish(roomCode);
+      } else {
+        // Still waiting on someone: show everyone who has asked
+        await broadcastState(roomCode);
+      }
     } catch (error) {
       console.error('Error starting a new game:', error);
       socket.emit('error', error instanceof Error ? error.message : 'Failed to start a new game');
