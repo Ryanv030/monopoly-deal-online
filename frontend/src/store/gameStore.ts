@@ -7,8 +7,6 @@ import type {
   Player,
   AnyCard,
   PropertySet,
-  CreateRoomData,
-  JoinRoomData,
   PlayCardData,
   RearrangePropertiesData,
   ActionResponse,
@@ -302,7 +300,7 @@ export const useGameStore = create<GameStore>((set, get) => ({
     if (!socket) return;
     
     set({ playerName });
-    socket.emit('create-room', { playerName } as CreateRoomData);
+    socket.emit('create-room', { playerName, token: useAuthStore.getState().token });
   },
   
   joinRoom: async (roomCode: string, playerName: string) => {
@@ -330,7 +328,7 @@ export const useGameStore = create<GameStore>((set, get) => ({
     socket.once('room-joined', onJoined);
     socket.once('error', onError);
 
-    socket.emit('join-room', { roomCode, playerName } as JoinRoomData);
+    socket.emit('join-room', { roomCode, playerName, token: useAuthStore.getState().token });
   },
   
   attemptReconnect: async (roomCode: string, playerId: string, playerName: string) => {
@@ -369,7 +367,7 @@ export const useGameStore = create<GameStore>((set, get) => ({
       
       // Clear stored session if reconnection fails
       localStorage.removeItem('monopoly-deal-session');
-      set({ playerId: null, roomCode: null });
+      set({ playerId: null, roomCode: null, lastError: reason });
     });
     
     // Try to reconnect with existing player ID

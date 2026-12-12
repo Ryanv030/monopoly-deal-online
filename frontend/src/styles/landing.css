@@ -452,3 +452,21 @@
   .lb-code-value { font-size: 34px; letter-spacing: 0.2em; padding-left: 0.2em; }
   .lb-editions { grid-template-columns: minmax(0, 1fr); }
 }
+
+/* Account preferences shown only on servers with WhatsApp enabled. */
+.lp-whatsapp {
+  margin: -4px 0 16px;
+  color: var(--felt-light-11);
+  font-size: 13px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+.lp-whatsapp summary, .lp-whatsapp a {
+  cursor: pointer;
+  font-weight: 600;
+  color: var(--emerald-light-11);
+}
+.lp-whatsapp a { text-decoration: underline; }
+.lp-whatsapp p, .lp-wa-row { margin: 10px 0; }
+.lp-wa-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.lp-whatsapp .ui-btn { min-height: 40px; font-size: 14px; }

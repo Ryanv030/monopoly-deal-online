@@ -21,6 +21,7 @@ import { PROPERTY_SET_SIZES, PROPERTY_RENT_VALUES } from '../../../shared/cards'
 
 // Mock Prisma client
 const mockPrisma = {
+  $transaction: (work: (tx: unknown) => unknown): unknown => work(mockPrisma),
   game: {
     findUnique: jest.fn(),
     update: jest.fn(),

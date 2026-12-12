@@ -1,4 +1,4 @@
-import { PrismaClient } from '@prisma/client';
+import { PrismaClient, type Prisma } from '@prisma/client';
 import {
   AnyCard,
   PlayCardData,
@@ -27,7 +27,7 @@ import {
 } from '../../../shared/cards';
 import { colorName, moneyText } from '../../../shared/edition';
 import type { Edition } from '../../../shared/edition';
-import { nameKey, tableKey } from './tally';
+import { scoreKeys, type Seat } from './tally';
 
 type TableCard = PropertyCard | PropertyWildcard;
 
@@ -1923,16 +1923,18 @@ export class GameEngine {
       // Win requires 3 complete sets of DIFFERENT colors
       const uniqueCompleteColors = new Set(completeSets.map(s => s.color));
       if (uniqueCompleteColors.size >= 3) {
-        // Only where no winner is set yet, so a win is never counted twice
-        const won = await this.prisma.game.updateMany({
-          where: { id: this.gameId, winnerId: null },
-          data: {
-            winnerId: player.id,
-            status: 'COMPLETED',
-          },
+        // Commit the winner, table score and lifetime record together. A retry
+        // after a failure can still claim the win, but never count it twice.
+        const recorded = await this.prisma.$transaction(async tx => {
+          const won = await tx.game.updateMany({
+            where: { id: this.gameId, winnerId: null },
+            data: { winnerId: player.id, status: 'COMPLETED' },
+          });
+          if (!won.count) return false;
+          await this.recordWin(tx, player, game.players);
+          return true;
         });
-        if (won.count === 0) return null;
-        await this.recordWin(player, game.players);
+        if (!recorded) return null;
 
         this.pendingActions.clear();
         this.doubleRentActive = false;
@@ -1946,46 +1948,29 @@ export class GameEngine {
     return null;
   }
 
-  /**
-   * Adds the win to the group's running score and updates lifetime stats for
-   * any signed-in players. The game is already over by now, so a failure here
-   * is logged and the game carries on.
-   */
-  private async recordWin(
-    winner: { name: string; userId?: string | null },
-    players: { name: string; userId?: string | null }[]
-  ) {
-    try {
-      const key = tableKey(players.map(p => p.name));
-      if (key) {
-        const data: { tableKey: string; winnerKey: string; winnerUserId?: string } = {
-          tableKey: key,
-          winnerKey: nameKey(winner.name),
-        };
-        if (winner.userId) data.winnerUserId = winner.userId;
-        await this.prisma.gameResult.create({ data });
-      }
-    } catch (error) {
-      console.error('Could not save the win to the score:', error);
+  private async recordWin(tx: Prisma.TransactionClient, winner: Seat, players: Seat[]) {
+    const keys = scoreKeys(players);
+    if (keys) {
+      await tx.gameResult.create({
+        data: {
+          tableKey: keys.table,
+          winnerKey: keys.playerKey(winner),
+          winnerUserId: winner.userId ?? undefined,
+        },
+      });
     }
-
-    try {
-      if (!this.prisma.user) return;
-      const participantUserIds = [...new Set(players.map(p => p.userId).filter((id): id is string => !!id))];
-      if (participantUserIds.length > 0) {
-        await this.prisma.user.updateMany({
-          where: { id: { in: participantUserIds } },
-          data: { gamesPlayed: { increment: 1 } },
-        });
-      }
-      if (winner.userId) {
-        await this.prisma.user.update({
-          where: { id: winner.userId },
-          data: { gamesWon: { increment: 1 } },
-        });
-      }
-    } catch (error) {
-      console.error('Could not update signed-in player stats:', error);
+    const accounts = players.flatMap(p => p.userId ? [p.userId] : []);
+    if (accounts.length) {
+      await tx.user.updateMany({
+        where: { id: { in: accounts } },
+        data: { gamesPlayed: { increment: 1 } },
+      });
+    }
+    if (winner.userId) {
+      await tx.user.update({
+        where: { id: winner.userId },
+        data: { gamesWon: { increment: 1 } },
+      });
     }
   }
 }

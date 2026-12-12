@@ -5,6 +5,8 @@ import cors from 'cors';
 import dotenv from 'dotenv';
 import { PrismaClient } from '@prisma/client';
 import { SocketEvents } from '../../shared/types';
+import { inviteFriends, whatsappConfig } from './whatsapp';
+import { whatsappRoutes } from './whatsappRoutes';
 import { GameManager } from './game/GameManager';
 import { LIMITS, RateLimiter, Counter, clientIp, cleanName, cleanRoomCode, isId } from './abuse';
 import {
@@ -39,6 +41,11 @@ const corsOptions = {
 
 // Apply CORS middleware
 app.use(cors(corsOptions));
+const prisma = new PrismaClient();
+const whatsapp = whatsappConfig(process.env);
+if (!whatsapp && process.env.WHATSAPP_PHONE_NUMBER_ID) console.warn('WhatsApp disabled: check server configuration');
+// The webhook authenticates the original bytes, before the JSON parser.
+app.use('/whatsapp', whatsappRoutes(prisma, whatsapp));
 app.use(express.json({ limit: '10kb' }));
 
 // Configure Socket.io with CORS
@@ -71,7 +78,7 @@ io.use((socket, next) => {
     return next(new Error('Too many tabs open from your network. Close a few and try again.'));
   }
   socket.data.ip = ip;
-  socket.data.userId = verifySessionToken(socket.handshake.auth?.token);
+  socket.data.token = socket.handshake.auth?.token;
   openConnections.add(ip);
   socket.on('disconnect', () => {
     openConnections.remove(ip);
@@ -80,7 +87,6 @@ io.use((socket, next) => {
   next();
 });
 
-const prisma = new PrismaClient();
 const gameManager = new GameManager(prisma, io);
 
 app.get('/health', (req, res) => {
@@ -98,7 +104,7 @@ app.get('/test-cors', (req, res) => {
 // ---------- Optional Google sign-in and player profile ----------
 
 app.get('/auth/config', (_req, res) => {
-  res.json({ googleClientId: googleClientId() });
+  res.json({ googleClientId: googleClientId(), whatsappEnabled: !!whatsapp });
 });
 
 app.post('/auth/google', async (req, res) => {
@@ -294,12 +300,23 @@ io.on('connection', (socket) => {
   });
 
   socket.on('authenticate', (data) => {
-    socket.data.userId = verifySessionToken(data?.token);
+    socket.data.token = data?.token;
   });
+
+  // Read the current session at seat selection, even when sign-in completed
+  // during the socket handshake. Old clients use the handshake token.
+  const seatAccount = (data: { token?: unknown }) => {
+    if (data?.token !== undefined) socket.data.token = data.token;
+    const userId = verifySessionToken(socket.data.token);
+    if (socket.data.token && !userId) throw new Error('Session expired. Refresh and sign in again.');
+    return userId;
+  };
 
   socket.on('create-room', async (data) => {
     let playerName: string;
+    let userId: string | null;
     try {
+      userId = seatAccount(data);
       playerName = cleanName(data?.playerName);
     } catch (error) {
       socket.emit('error', (error as Error).message);
@@ -316,9 +333,14 @@ io.on('connection', (socket) => {
       return;
     }
     try {
-      const result = await gameManager.createRoom(socket.id, playerName, socket.data.userId ?? null);
+      const result = await gameManager.createRoom(socket.id, playerName, userId);
       socket.join(result.roomCode);
       socket.emit('room-created', result);
+      if (whatsapp && userId) {
+        // Creating the lobby is the only invitation event. Never hold up play on Meta.
+        void inviteFriends(prisma, whatsapp, userId, playerName, result.roomCode)
+          .catch(() => console.warn('Could not load WhatsApp recipients'));
+      }
       
       // Send the initial game state to the host
       const gameState = await gameManager.getGameState(result.roomCode, result.playerId);
@@ -334,8 +356,9 @@ io.on('connection', (socket) => {
     try {
       const roomCode = cleanRoomCode(data?.roomCode);
       const playerName = cleanName(data?.playerName);
+      const userId = seatAccount(data);
       const player = await gameManager.runExclusive(roomCode, () =>
-        gameManager.joinRoom(socket.id, roomCode, playerName, socket.data.userId ?? null)
+        gameManager.joinRoom(socket.id, roomCode, playerName, userId)
       );
       socket.join(roomCode);
 
@@ -487,6 +510,11 @@ io.on('connection', (socket) => {
         return;
       }
       
+      if (player.userId && player.userId !== verifySessionToken(socket.data.token)) {
+        socket.emit('reconnect-failed', 'Sign in with the account that joined this game.');
+        return;
+      }
+
       // Verify the room exists
       const game = await gameManager.getGameByRoomCode(roomCode);
       if (!game) {
@@ -551,11 +579,7 @@ gameManager
           if (moved > 0) console.log(`Wins moved from a nickname to the player's name: ${moved}`);
           return gameManager.restorePastWins();
         })
-        .then((added) => {
-          console.log(`Past wins added to the score: ${added}`);
-          return gameManager.countPastWinsForAccounts();
-        })
-        .then((accounts) => console.log(`Accounts given their past wins: ${accounts}`))
+        .then((added) => console.log(`Past wins added to the score: ${added}`))
         .catch((error) => console.error('Could not add past wins to the score:', error));
       cleanUp();
       setInterval(cleanUp, 60 * 60 * 1000).unref();

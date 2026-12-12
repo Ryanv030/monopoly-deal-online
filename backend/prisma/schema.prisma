@@ -90,6 +90,31 @@ model User {
   updatedAt   DateTime @updatedAt
 
   players     Player[]
+  whatsapp    WhatsAppAccount?
+}
+
+// Only a signed inbound message can set waId. Unlinking erases the
+// destination and all mutual invitations, including on account deletion.
+model WhatsAppAccount {
+  userId      String    @id
+  user        User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  waId        String?   @unique
+  linkedAt    DateTime?
+  codeHash    String?   @unique
+  codeExpires DateTime?
+  first       WhatsAppPair[] @relation("first")
+  second      WhatsAppPair[] @relation("second")
+}
+
+model WhatsAppPair {
+  firstId   String
+  secondId  String
+  first     WhatsAppAccount @relation("first", fields: [firstId], references: [userId], onDelete: Cascade)
+  second    WhatsAppAccount @relation("second", fields: [secondId], references: [userId], onDelete: Cascade)
+  createdAt DateTime @default(now())
+
+  @@id([firstId, secondId])
+  @@index([secondId])
 }
 
 model Player {
@@ -163,8 +188,8 @@ model PlayerProperties {
 // nobody is at it: the same group of players keeps its score across rooms.
 model GameResult {
   id           String   @id @default(cuid())
-  tableKey     String   // Who played: their names in lower case, sorted, one per line
-  winnerKey    String   // The winner's name in lower case
+  tableKey     String   // Sorted account and guest keys as JSON, or legacy guest names separated by newlines
+  winnerKey    String   // The winning seat’s key within tableKey
   winnerUserId String?  // The winner's User id, when signed in with Google
   finishedAt   DateTime @default(now())
 

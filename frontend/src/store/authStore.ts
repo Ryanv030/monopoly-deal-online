@@ -26,6 +26,7 @@ interface AuthStore {
   user: AuthUser | null;
   token: string | null;
   googleClientId: string | null;
+  whatsappEnabled: boolean;
   initialized: boolean;
   signingIn: boolean;
   error: string | null;
@@ -42,6 +43,7 @@ export const useAuthStore = create<AuthStore>((set, get) => ({
   user: null,
   token: readStoredToken(),
   googleClientId: ENV_GOOGLE_CLIENT_ID,
+  whatsappEnabled: false,
   initialized: false,
   signingIn: false,
   error: null,
@@ -50,12 +52,9 @@ export const useAuthStore = create<AuthStore>((set, get) => ({
     if (get().initialized) return;
     const token = get().token;
 
-    const configPromise = get().googleClientId
-      ? Promise.resolve(get().googleClientId)
-      : fetch(`${BACKEND_URL}/auth/config`)
-          .then(res => (res.ok ? res.json() : { googleClientId: null }))
-          .then((data: { googleClientId?: string | null }) => data.googleClientId || null)
-          .catch(() => null);
+    const configPromise = fetch(`${BACKEND_URL}/auth/config`)
+      .then(res => res.ok ? res.json() : null)
+      .catch(() => null);
 
     const mePromise = token
       ? fetch(`${BACKEND_URL}/auth/me`, {
@@ -73,10 +72,11 @@ export const useAuthStore = create<AuthStore>((set, get) => ({
           .catch(() => ({ expired: false as const, user: null }))
       : Promise.resolve({ expired: false as const, user: null });
 
-    const [googleClientId, me] = await Promise.all([configPromise, mePromise]);
+    const [config, me] = await Promise.all([configPromise, mePromise]);
 
     set(state => ({
-      googleClientId: state.googleClientId ?? googleClientId,
+      googleClientId: state.googleClientId ?? config?.googleClientId ?? null,
+      whatsappEnabled: config?.whatsappEnabled === true,
       // Do not clobber a user who signed in while init was in flight
       user: state.user ?? me.user,
       token: me.expired && state.token === token ? null : state.token,

@@ -70,6 +70,7 @@ function createGame(seed: Seed = {}) {
   }
 
   const prisma = {
+    $transaction: (work: (tx: unknown) => unknown): unknown => work(prisma),
     game: {
       findUnique: async () => ({
         ...clone(db.game),
@@ -1228,7 +1229,7 @@ describe('Signed-in player scoring', () => {
     await engine.playCard('p1', { cardId: 'b2' });
     expect(await engine.checkWinner()).toBe('p1');
 
-    expect(db.results).toEqual([{ tableKey: 'p1\np2\np3', winnerKey: 'p1', winnerUserId: 'user-1' }]);
+    expect(db.results).toEqual([{ tableKey: '["guest:p3","user:user-1","user:user-2"]', winnerKey: 'user:user-1', winnerUserId: 'user-1' }]);
     expect(db.users['user-1']).toEqual({ id: 'user-1', gamesPlayed: 1, gamesWon: 1 });
     expect(db.users['user-2']).toEqual({ id: 'user-2', gamesPlayed: 1, gamesWon: 0 });
   });

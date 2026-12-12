@@ -13,7 +13,7 @@ import { createDeck } from '../../../shared/cards';
 import { isEdition, localiseDeck } from '../../../shared/edition';
 import type { Edition } from '../../../shared/edition';
 import { GameEngine } from './GameEngine';
-import { knownAliases, nameKey, pastRecord, tableKey } from './tally';
+import { knownAliases, nameKey, scoreKeys, type Seat, tableKey } from './tally';
 import { pastWins } from './history';
 
 // How long a player has to be gone before the others may move on without them
@@ -38,7 +38,7 @@ export class GameManager {
   // before this server started.
   private disconnectedAt: Map<string, number> = new Map();
   private startedAt = Date.now();
-  // Games won so far by each name, for each group of players that was looked
+  // Games won so far by each player, for each group of players that was looked
   // up. Emptied whenever a game is won, so it never shows an old score.
   private scores: Map<string, Promise<Map<string, number>>> = new Map();
   // After a game ends, the players in each room who have asked to play again
@@ -107,27 +107,26 @@ export class GameManager {
     return deleted;
   }
 
-  /**
-   * How many games each player at the table has won against this same group,
-   * by player id. The group is recognised by its names, so the score carries
-   * over to a new room. Nothing is returned when it can't be worked out; the
-   * game goes on without it.
-   */
-  private async winsFor(players: { id: string; name: string }[]): Promise<Record<string, number> | undefined> {
-    const key = tableKey(players.map(p => p.name));
-    if (!key) return undefined;
+  // Cache the group score across moves, then map it to this room's seat ids.
+  private async winsFor(players: (Seat & { id: string })[]): Promise<Record<string, number> | undefined> {
+    const keys = scoreKeys(players);
+    if (!keys) return undefined;
+    const key = keys.table;
 
     let score = this.scores.get(key);
     if (!score) {
+      // Old name-only tables sometimes recorded an account for the winner.
+      // Guests who copy the names must not pick up those account wins.
+      const where = players.some(p => p.userId) ? { tableKey: key } : { tableKey: key, winnerUserId: null };
       score = this.prisma.gameResult
-        .groupBy({ by: ['winnerKey'], where: { tableKey: key }, _count: { _all: true } })
+        .groupBy({ by: ['winnerKey'], where, _count: { _all: true } })
         .then(rows => new Map(rows.map(row => [row.winnerKey, row._count._all])));
       this.scores.set(key, score);
     }
 
     try {
       const wins = await score;
-      return Object.fromEntries(players.map(p => [p.id, wins.get(nameKey(p.name)) ?? 0]));
+      return Object.fromEntries(players.map(p => [p.id, wins.get(keys.playerKey(p)) ?? 0]));
     } catch (error) {
       if (this.scores.get(key) === score) this.scores.delete(key);
       console.error('Could not load the score:', error);
@@ -245,66 +244,6 @@ export class GameManager {
   }
 
   /**
-   * Adds the games and wins from before each account was signed in to its
-   * record, once per account. The old wins are saved under player names, so
-   * the account's names and tables come from the games it has played signed
-   * in. Accounts that haven't finished a game signed in yet wait for one.
-   * Returns how many accounts were updated.
-   */
-  async countPastWinsForAccounts(): Promise<number> {
-    const users = await this.prisma.user.findMany({
-      where: { pastWinsCountedAt: null, players: { some: {} } },
-      select: {
-        id: true,
-        createdAt: true,
-        pastGamesAdded: true,
-        pastWinsAdded: true,
-        players: { select: { name: true, game: { select: { players: { select: { name: true } } } } } },
-      },
-    });
-
-    let updated = 0;
-    for (const user of users) {
-      const names = [...new Set(user.players.map(p => nameKey(p.name)))];
-      const tables = [...new Set(user.players
-        .map(p => tableKey(p.game.players.map(other => other.name)))
-        .filter((key): key is string => !!key))];
-      const results = await this.prisma.gameResult.findMany({
-        where: { tableKey: { in: tables }, finishedAt: { lt: user.createdAt } },
-        select: { id: true, tableKey: true, winnerKey: true, finishedAt: true },
-      });
-      const { played, wonIds } = pastRecord({ createdAt: user.createdAt, names, tables }, results);
-
-      // Only the first run for an account adds anything
-      const done = await this.prisma.$transaction(async tx => {
-        const claimed = await tx.user.updateMany({
-          where: { id: user.id, pastWinsCountedAt: null },
-          // Replaces what an earlier run added, if any
-          data: {
-            pastWinsCountedAt: new Date(),
-            gamesPlayed: { increment: played - user.pastGamesAdded },
-            gamesWon: { increment: wonIds.length - user.pastWinsAdded },
-            pastGamesAdded: played,
-            pastWinsAdded: wonIds.length,
-          },
-        });
-        if (claimed.count === 0) return false;
-        if (wonIds.length > 0) {
-          await tx.gameResult.updateMany({
-            where: { id: { in: wonIds }, winnerUserId: null },
-            data: { winnerUserId: user.id },
-          });
-        }
-        return true;
-      });
-      if (!done) continue;
-      updated++;
-      console.log(`Account ${user.id} (${names.join(', ')}): added ${wonIds.length} past wins in ${played} past games`);
-    }
-    return updated;
-  }
-
-  /**
    * The engine for a room. Engines live in memory, so after a server restart
    * the engine for a game in progress is made again here.
    */
@@ -352,7 +291,8 @@ export class GameManager {
       where: { id: userId },
       select: { id: true, avatarUrl: true },
     });
-    return user ? { userId: user.id, avatarUrl: user.avatarUrl } : { userId: null, avatarUrl: null };
+    if (!user) throw new Error('Please sign in again.');
+    return { userId: user.id, avatarUrl: user.avatarUrl };
   }
 
   async createRoom(socketId: string, playerName: string, userId?: string | null) {
@@ -416,6 +356,13 @@ export class GameManager {
       throw new Error('Room not found');
     }
     
+    // Opening an invitation on another device resumes the account's seat.
+    const seat = userId && game.players.find(p => p.userId === userId);
+    if (seat) {
+      await this.reconnectPlayer(socketId, seat.id, roomCode);
+      return this.playerToClientFormat({ ...seat, socketId, connectionStatus: 'CONNECTED' }, game.currentPlayerId);
+    }
+
     if (game.status !== 'WAITING') {
       throw new Error('Game already in progress');
     }
@@ -799,11 +746,7 @@ export class GameManager {
 
     const winnerId = await engine.checkWinner();
     // The score just changed; the next look reads it fresh
-    if (winnerId) {
-      this.scores.clear();
-      // A first game finished signed in shows which old wins are this account's
-      this.countPastWinsForAccounts().catch(error => console.error('Could not add past wins to accounts:', error));
-    }
+    if (winnerId) this.scores.clear();
     return winnerId;
   }
 

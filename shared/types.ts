@@ -148,8 +148,8 @@ export interface GameState {
   // Which country's cards the game uses. The host picks it in the lobby.
   edition: 'US' | 'UK';
   // Games each player has won against this same group of players, by player
-  // id. The group is recognised by its names, so the score follows it from
-  // room to room. Missing in the lobby, and when two players share a name.
+  // id. The group follows accounts across rooms and uses names for guests.
+  // Missing in the lobby or when guest identities are ambiguous.
   wins?: Record<string, number>;
   // After a game ends: the players who have asked to play again. A new game
   // starts once every player at the table has.
@@ -164,12 +164,12 @@ export interface PlayerGameView extends GameState {
 
 // Socket event types
 export interface CreateRoomData {
+  token?: string | null;
   playerName: string;
 }
 
-export interface JoinRoomData {
+export interface JoinRoomData extends CreateRoomData {
   roomCode: string;
-  playerName: string;
 }
 
 export interface PlayCardData {

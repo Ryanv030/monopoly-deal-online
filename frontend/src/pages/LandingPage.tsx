@@ -5,6 +5,7 @@ import { useAuthStore } from '../store/authStore';
 import Card from '../components/Card';
 import SiteHeader, { REPO_URL } from '../components/SiteHeader';
 import Avatar from '../components/Avatar';
+import WhatsAppInvites from '../components/WhatsAppInvites';
 import GoogleSignInButton from '../components/GoogleSignInButton';
 import { HAND } from '../utils/sampleHand';
 import TipLink from '../components/TipLink';
@@ -28,7 +29,7 @@ interface LandingPageProps {
 }
 
 export default function LandingPage({ prefilledRoomCode }: LandingPageProps) {
-  const { user, googleClientId, signingIn, error: authError, signInWithGoogle, updateDisplayName, signOut } = useAuthStore();
+  const { user, token, whatsappEnabled, googleClientId, signingIn, error: authError, signInWithGoogle, updateDisplayName, signOut } = useAuthStore();
   const [playerName, setPlayerName] = useState(() => user?.displayName ?? '');
   const [roomCode, setRoomCode] = useState('');
   const nameRef = useRef<HTMLInputElement>(null);
@@ -78,13 +79,13 @@ export default function LandingPage({ prefilledRoomCode }: LandingPageProps) {
 
   const create = (e?: FormEvent) => {
     e?.preventDefault();
-    if (!name) return;
+    if (!name || signingIn) return;
     syncProfileName();
     createRoom(name);
   };
   const join = (e?: FormEvent) => {
     e?.preventDefault();
-    if (!name || !code) return;
+    if (!name || !code || signingIn) return;
     syncProfileName();
     joinRoom(code, name);
   };
@@ -129,6 +130,7 @@ export default function LandingPage({ prefilledRoomCode }: LandingPageProps) {
                 </button>
               </div>
             )}
+            {user && token && whatsappEnabled && <WhatsAppInvites key={user.id} token={token} />}
             {invited && (
               <p className="lp-invite">
                 You're invited to room <strong>{code}</strong>. Add your name and join.
@@ -148,7 +150,7 @@ export default function LandingPage({ prefilledRoomCode }: LandingPageProps) {
                 maxLength={20}
               />
               {!invited && (
-                <button type="submit" className="ui-btn ui-btn-primary lp-btn lp-create" disabled={!name}>
+                <button type="submit" className="ui-btn ui-btn-primary lp-btn lp-create" disabled={!name || signingIn}>
                   Create a room
                 </button>
               )}
@@ -173,7 +175,7 @@ export default function LandingPage({ prefilledRoomCode }: LandingPageProps) {
               <button
                 type="submit"
                 className={`ui-btn lp-btn ${invited ? 'ui-btn-primary' : 'ui-btn-secondary'}`}
-                disabled={!name || !code}
+                disabled={!name || !code || signingIn}
               >
                 Join
               </button>
