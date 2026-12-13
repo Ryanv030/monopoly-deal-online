@@ -21,6 +21,7 @@ import { OpenSetPanel, Seat } from '../components/table/Sets';
 import { setCards } from '../components/table/setCards';
 import type { SetLook } from '../components/table/setCards';
 import ArcHand from '../components/table/ArcHand';
+import MobileTable from '../components/table/MobileTable';
 import MyTable from '../components/table/MyTable';
 import { GameLog, ThisTurn } from '../components/table/Panes';
 import type { PlayStatus } from '../components/table/Panes';
@@ -160,6 +161,13 @@ export default function GamePage() {
     clearError,
   } = useGameStore();
   const scale = useStageScale();
+  const [compactQuery] = useState(() => window.matchMedia('(max-width: 960px), (max-height: 540px) and (pointer: coarse)'));
+  const [compact, setCompact] = useState(compactQuery.matches);
+  useEffect(() => {
+    const update = () => setCompact(compactQuery.matches);
+    compactQuery.addEventListener('change', update);
+    return () => compactQuery.removeEventListener('change', update);
+  }, [compactQuery]);
   const [showGroup, setShowGroup] = useState(false);
   const refreshAuthUser = useAuthStore(s => s.refreshUser);
 
@@ -385,7 +393,7 @@ export default function GamePage() {
     };
     const onDown = (e: MouseEvent) => {
       const t = e.target as HTMLElement;
-      if (!t.closest('.rt-openset, .rt-miniset, .rt-myset, .ui-backdrop')) setOpenSet(null);
+      if (!t.closest('.rt-openset, .mt-set, .rt-miniset, .rt-myset, .ui-backdrop')) setOpenSet(null);
     };
     window.addEventListener('keydown', onKey);
     window.addEventListener('mousedown', onDown);
@@ -562,7 +570,7 @@ export default function GamePage() {
           onClose={close}
           pickable={() => true}
           onPick={card => pickTheirs(ownerId, set, card)}
-          footer={<span>Click the card to take.</span>}
+          footer={<span>Choose the card to take.</span>}
         />
       );
     }
@@ -574,7 +582,7 @@ export default function GamePage() {
     if (pickingMine && stealable(set)) {
       return (
         <OpenSetPanel set={set} below={false} onClose={close} pickable={() => true} onPick={card => pickMine(set, card)}
-          footer={<span>Click the card to give in return.</span>} />
+          footer={<span>Choose the card to give in return.</span>} />
       );
     }
     const canMove = isMyTurn && !handLocked && !gameOver;
@@ -586,7 +594,7 @@ export default function GamePage() {
         onClose={close}
         pickable={canMove ? wild : undefined}
         onPick={card => { setMovingWildcard({ card: card as PropertyWildcard, set }); close(); }}
-        footer={canMove && set.properties.some(wild) ? <span>Click a wildcard to move it. It doesn't use a play.</span> : undefined}
+        footer={canMove && set.properties.some(wild) ? <span>Choose a wildcard to move it. It doesn't use a play.</span> : undefined}
       />
     );
   };
@@ -792,16 +800,16 @@ export default function GamePage() {
     const anyFull = opponents.some(o => o.propertySets.some(s => s.isComplete));
     if (pick.mode === 'deal-breaker') {
       pill = anyFull
-        ? stepPill('Deal Breaker · pick a full set to take', 'Click a full set to open it.', cancel)
+        ? stepPill('Deal Breaker · pick a full set to take', 'Choose a complete set.', cancel)
         : stepPill('Deal Breaker · nothing to take', 'No one has a full set yet. You can bank the card instead.', cancel);
     } else if (!anyStealable) {
       pill = stepPill(`${name} · nothing to take`, 'No one has a property outside a full set. You can bank the card instead.', cancel);
     } else if (pick.mode === 'force-deal' && !mySets.some(stealable)) {
       pill = stepPill('Forced Deal · nothing to give', 'You need a property outside a full set to swap.', cancel);
     } else if (pickingMine && pick.theirs) {
-      pill = stepPill(`Forced Deal · now pick one of yours`, `You take ${pick.theirs.tc.card.type === CardType.PROPERTY ? pick.theirs.tc.card.name : 'their card'}. Click one of your sets to pick what they get.`, cancel);
+      pill = stepPill(`Forced Deal · now pick one of yours`, `You take ${pick.theirs.tc.card.type === CardType.PROPERTY ? pick.theirs.tc.card.name : 'their card'}. Open one of your sets to pick what they get.`, cancel);
     } else {
-      pill = stepPill(`${name} · pick a property ${pick.mode === 'sly-deal' ? 'to steal' : 'to take'}`, 'Full sets are safe. Click a set to open it.', cancel);
+      pill = stepPill(`${name} · pick a property ${pick.mode === 'sly-deal' ? 'to steal' : 'to take'}`, 'Full sets are safe. Choose a set to open it.', cancel);
     }
   } else if (mineWaiting.length > 0) {
     const names = nameList([...new Set(mineWaiting.map(a => nameOf(a.awaitingPlayerId)))]);
@@ -814,7 +822,7 @@ export default function GamePage() {
     );
   } else if (mustDiscard) {
     const n = hand.length - HAND_LIMIT;
-    pill = stepPill(`Discard ${n} more card${n > 1 ? 's' : ''}`, 'Click cards in your hand. Your turn ends when you are down to 7.');
+    pill = stepPill(`Discard ${n} more card${n > 1 ? 's' : ''}`, compact ? 'Select a card, then tap Discard.' : 'Click cards in your hand. Your turn ends when you are down to 7.');
   } else if (isMyTurn) {
     pill = (
       <div className="rt-pill ui-pane" role="status">
@@ -845,7 +853,7 @@ export default function GamePage() {
           {isDrawing ? 'Drawing…' : `Draw ${hand.length === 0 ? 5 : 2} cards`}
         </button>
       )}
-      {canPlay && !selectedIsJsn && (
+      {canPlay && !selectedIsJsn && !(compact && selectedCard?.type === CardType.MONEY) && (
         <button
           type="button"
           className="ui-btn ui-btn-felt"
@@ -861,10 +869,16 @@ export default function GamePage() {
           Bank {money(selectedCard.value)}
         </button>
       )}
+      {compact && mustDiscard && (
+        <button type="button" className="ui-btn ui-btn-danger" disabled={!selectedCard}
+          onClick={() => { if (selectedCard) { discardCard(selectedCard.id); selectCard(null); } }}>
+          Discard
+        </button>
+      )}
       {isMyTurn && drawn && discarding && actionsLeft > 0 && (
         <button type="button" className="ui-btn ui-btn-dark" onClick={() => setDiscarding(false)}>Keep playing</button>
       )}
-      {isMyTurn && drawn && !discarding && !autoDiscarding && (
+      {isMyTurn && drawn && !discarding && !autoDiscarding && !(compact && handLocked) && (
         <button
           type="button"
           className="ui-btn ui-btn-dark"
@@ -881,11 +895,51 @@ export default function GamePage() {
   // The card in the centre slot: the one being played, while it is picked and confirmed
   const slotCard = confirming?.card ?? pick?.card ?? null;
 
+  const scoreboardView = score && (
+    <aside className="rt-score" aria-label="Games won">
+      {accounts && group ? (
+        <div className="rt-score-switch" role="group" aria-label="Show wins">
+          <button type="button" aria-pressed={!showGroup} onClick={() => setShowGroup(false)}>Account wins</button>
+          <button type="button" aria-pressed={showGroup} onClick={() => setShowGroup(true)}>Group wins</button>
+        </div>
+      ) : (
+        <span className="rt-score-title">{accounts ? 'Account wins' : 'Group wins'}</span>
+      )}
+      {score.map(s => (
+        <span key={s.id} className="rt-room rt-score-chip" title={`${s.name} · ${s.value}${typeof s.value === 'number' ? ' wins' : ''}`}>
+          <span className="rt-score-name">{s.name}</span>
+          <b>{s.value}</b>
+        </span>
+      ))}
+    </aside>
+  );
+  const status = (
+    <>
+      {pill}
+      {othersWaiting.length > 0 && !gameOver && (
+        <p className="rt-others">
+          {othersWaiting.map(a => `Waiting for ${nameOf(a.awaitingPlayerId)} to answer ${nameOf(a.fromPlayerId)}'s ${a.cardName}`).join(' · ')}
+        </p>
+      )}
+      {isMyTurn && drawn && gameState.doubleRentActive && !pick && (
+        <p className="rt-others">Double The Rent is in play. Your next rent card is doubled.</p>
+      )}
+    </>
+  );
+  const lines = gameState.log?.length ? gameState.log : log;
+  const history = (
+    <>
+      <GameLog log={lines} names={players.map(p => p.name)} scale={scale} embedded={compact} />
+      {isMyTurn && drawn && !gameOver && <ThisTurn plays={plays} statusOf={statusOf} />}
+    </>
+  );
+  const openedMine = compact && openSet?.ownerId === me && mySets.find(s => s.id === openSet.setId);
+
   return (
     <DndProvider backend={HTML5Backend}>
       <div className="rt-viewport">
-        <div className="rt-stage" style={{ transform: `translate(-50%, -50%) scale(${scale})` } as CSSProperties}>
-          <div className="rt-top" aria-hidden="true" />
+        <div className={compact ? "mt-stage" : "rt-stage"} style={compact ? undefined : { transform: `translate(-50%, -50%) scale(${scale})` } as CSSProperties}>
+          {!compact && <div className="rt-top" aria-hidden="true" />}
 
           <header className="rt-brand">
             <b>Deal</b>
@@ -907,24 +961,7 @@ export default function GamePage() {
             <a href={`/how-to-play?cards=${gameState.edition ?? 'US'}`} target="_blank" rel="noreferrer" className="rt-room rt-rules">Rules</a>
           </header>
 
-          {score && (
-            <aside className="rt-score" aria-label="Games won">
-              {accounts && group ? (
-                <div className="rt-score-switch" role="group" aria-label="Show wins">
-                  <button type="button" aria-pressed={!showGroup} onClick={() => setShowGroup(false)}>Account wins</button>
-                  <button type="button" aria-pressed={showGroup} onClick={() => setShowGroup(true)}>Group wins</button>
-                </div>
-              ) : (
-                <span className="rt-score-title">{accounts ? 'Account wins' : 'Group wins'}</span>
-              )}
-              {score.map(s => (
-                <span key={s.id} className="rt-room rt-score-chip" title={`${s.name} · ${s.value}${typeof s.value === 'number' ? ' wins' : ''}`}>
-                  <span className="rt-score-name">{s.name}</span>
-                  <b>{s.value}</b>
-                </span>
-              ))}
-            </aside>
-          )}
+          {!compact && scoreboardView}
 
           {lastError &&<div className="rt-toast" role="alert">{lastError}</div>}
 
@@ -946,86 +983,95 @@ export default function GamePage() {
             </div>
           )}
 
-          <div className="rt-seats">
-            {opponents.map(o => (
-              <Seat
-                key={o.id}
-                width={Math.floor(1160 / Math.max(1, opponents.length)) - 24}
-                player={o}
-                isTurn={o.id === gameState.currentPlayerId}
-                deciding={deciding.has(o.id)}
-                openSetId={openSet?.ownerId === o.id ? openSet.setId : null}
-                lookOf={theirLook}
-                tagOf={theirTag}
-                onToggleSet={setId => toggleSet(o.id, setId)}
-                panel={theirPanel(o.id)}
-              />
-            ))}
-          </div>
-
-          <div className="rt-centre">
-            <div className="rt-piles">
-              <div className="rt-pile">
-                <CardBack size="small" />
-                <span className="rt-pile-count" aria-label={`${gameState.drawPileCount} cards left to draw`}>{gameState.drawPileCount}</span>
+          {compact ? (
+            <MobileTable
+              game={gameState} me={me} hand={shownHand}
+              active={canPlay || mustDiscard ? selectedCard : null}
+              canSelect={canPlay || mustDiscard}
+              onSelect={card => selectCard(card.id === selectedCard?.id ? null : card)}
+              onMove={moveHandCard}
+              onOpen={toggleSet}
+              lookOf={(set, mine) => mine ? myLook(set) : theirLook(set)}
+              panel={openedMine ? myPanel(openedMine) : openSet && theirPanel(openSet.ownerId)}
+              closePanel={() => setOpenSet(null)}
+              score={scoreboardView} status={status} history={history} latest={lines.at(-1)} controls={controls}
+              picking={pickingMine ? 'mine' : pickingTheirs ? 'theirs' : null}
+            />
+          ) : (
+            <>
+              <div className="rt-seats">
+                {opponents.map(o => (
+                  <Seat
+                    key={o.id}
+                    width={Math.floor(1160 / Math.max(1, opponents.length)) - 24}
+                    player={o}
+                    isTurn={o.id === gameState.currentPlayerId}
+                    deciding={deciding.has(o.id)}
+                    openSetId={openSet?.ownerId === o.id ? openSet.setId : null}
+                    lookOf={theirLook}
+                    tagOf={theirTag}
+                    onToggleSet={setId => toggleSet(o.id, setId)}
+                    panel={theirPanel(o.id)}
+                  />
+                ))}
               </div>
-              {canPlay ? (
-                <DropZone onDrop={requestPlay} canDrop={canDropOnAction} label="Play it">
-                  <div className="rt-slot">Play here</div>
-                </DropZone>
-              ) : slotCard ? (
-                <Card card={slotCard} size="small" />
-              ) : (
-                <div className="rt-slot" aria-hidden="true" />
-              )}
-              {mustDiscard ? (
-                <DropZone onDrop={c => discardCard(c.id)} canDrop={c => canDropOnDiscard(c, hand.length)} label="Discard">
-                  {gameState.discardPileTop
-                    ? <Card card={gameState.discardPileTop} size="small" />
-                    : <div className="rt-slot is-discard">Discard</div>}
-                </DropZone>
-              ) : gameState.discardPileTop ? (
-                <Card card={gameState.discardPileTop} size="small" />
-              ) : (
-                <div className="rt-slot">Discard</div>
-              )}
-            </div>
-            {pill}
-            {othersWaiting.length > 0 && !gameOver && (
-              <p className="rt-others">
-                {othersWaiting.map(a => `Waiting for ${nameOf(a.awaitingPlayerId)} to answer ${nameOf(a.fromPlayerId)}'s ${a.cardName}`).join(' · ')}
-              </p>
-            )}
-            {isMyTurn && drawn && gameState.doubleRentActive && !pick && (
-              <p className="rt-others">Double The Rent is in play. Your next rent card is doubled.</p>
-            )}
-          </div>
 
-          <MyTable
-            sets={mySets}
-            bank={gameState.myBank}
-            canPlay={canPlay}
-            onPlay={requestPlay}
-            onBank={bankCard}
-            openSetId={openSet?.ownerId === me ? openSet.setId : null}
-            onToggleSet={setId => toggleSet(me, setId)}
-            lookOf={myLook}
-            panelFor={myPanel}
-          />
+              <div className="rt-centre">
+                <div className="rt-piles">
+                  <div className="rt-pile">
+                    <CardBack size="small" />
+                    <span className="rt-pile-count" aria-label={`${gameState.drawPileCount} cards left to draw`}>{gameState.drawPileCount}</span>
+                  </div>
+                  {canPlay ? (
+                    <DropZone onDrop={requestPlay} canDrop={canDropOnAction} label="Play it">
+                      <div className="rt-slot">Play here</div>
+                    </DropZone>
+                  ) : slotCard ? (
+                    <Card card={slotCard} size="small" />
+                  ) : (
+                    <div className="rt-slot" aria-hidden="true" />
+                  )}
+                  {mustDiscard ? (
+                    <DropZone onDrop={c => discardCard(c.id)} canDrop={c => canDropOnDiscard(c, hand.length)} label="Discard">
+                      {gameState.discardPileTop
+                        ? <Card card={gameState.discardPileTop} size="small" />
+                        : <div className="rt-slot is-discard">Discard</div>}
+                    </DropZone>
+                  ) : gameState.discardPileTop ? (
+                    <Card card={gameState.discardPileTop} size="small" />
+                  ) : (
+                    <div className="rt-slot">Discard</div>
+                  )}
+                </div>
+                {status}
+              </div>
 
-          <ArcHand
-            hand={shownHand}
-            selectedId={canPlay ? selectedCard?.id ?? null : null}
-            locked={handLocked}
-            clickable={isMyTurn && !gameOver}
-            discarding={mustDiscard}
-            onCardClick={handClick}
-            onMove={moveHandCard}
-          />
+              <MyTable
+                sets={mySets}
+                bank={gameState.myBank}
+                canPlay={canPlay}
+                onPlay={requestPlay}
+                onBank={bankCard}
+                openSetId={openSet?.ownerId === me ? openSet.setId : null}
+                onToggleSet={setId => toggleSet(me, setId)}
+                lookOf={myLook}
+                panelFor={myPanel}
+              />
 
-          <GameLog log={gameState.log?.length ? gameState.log : log} names={players.map(p => p.name)} scale={scale} />
-          {isMyTurn && drawn && !gameOver && <ThisTurn plays={plays} statusOf={statusOf} />}
-          {controls}
+              <ArcHand
+                hand={shownHand}
+                selectedId={canPlay ? selectedCard?.id ?? null : null}
+                locked={handLocked}
+                clickable={isMyTurn && !gameOver}
+                discarding={mustDiscard}
+                onCardClick={handClick}
+                onMove={moveHandCard}
+              />
+
+              {history}
+              {controls}
+            </>
+          )}
         </div>
       </div>
 

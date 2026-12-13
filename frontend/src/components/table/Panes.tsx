@@ -35,7 +35,7 @@ function loadPos(): { x: number; y: number } {
   return { x: 24, y: 250 };
 }
 
-export function GameLog({ log, names, scale }: { log: string[]; names: string[]; scale: number }) {
+export function GameLog({ log, names, scale, embedded }: { log: string[]; names: string[]; scale: number; embedded?: boolean }) {
   const [open, setOpen] = useState(false);
   const [pos, setPos] = useState(loadPos);
   const list = useRef<HTMLOListElement>(null);
@@ -82,12 +82,12 @@ export function GameLog({ log, names, scale }: { log: string[]; names: string[];
   };
 
   return (
-    <section className={`rt-log ui-pane ${open ? 'is-open' : ''}`} aria-label="Game log" style={{ left: x, top: y, width: w, height: h }}>
-      <div className="rt-log-head" onPointerDown={startDrag} title="Drag to move">
+    <section className={`rt-log ui-pane ${open ? 'is-open' : ''}`} aria-label="Game log" style={embedded ? undefined : { left: x, top: y, width: w, height: h }}>
+      <div className="rt-log-head" onPointerDown={embedded ? undefined : startDrag} title={embedded ? undefined : "Drag to move"}>
         <p className="ui-eyebrow">Game log</p>
-        <button type="button" className="rt-log-toggle" onClick={() => setOpen(o => !o)} aria-expanded={open}>
+        {!embedded && <button type="button" className="rt-log-toggle" onClick={() => setOpen(o => !o)} aria-expanded={open}>
           {open ? 'Smaller' : 'Bigger'}
-        </button>
+        </button>}
       </div>
       {log.length === 0 ? (
         <ol><li>Nothing yet</li></ol>
