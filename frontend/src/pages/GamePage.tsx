@@ -212,8 +212,10 @@ export default function GamePage() {
   // My own action still waiting on someone: the hand stays locked until it is answered
   const mineWaiting = pending.filter(a => a.fromPlayerId === me && a.awaitingPlayerId !== me);
   const myPrompt = gameOver ? undefined : pending.find(a => a.awaitingPlayerId === me);
-  const handLocked = !!pick || !!confirming || pending.some(a => a.fromPlayerId === me);
-  const canPlay = isMyTurn && drawn && !discarding && !gameOver && actionsLeft > 0 && !handLocked;
+  const awaitingResponse = pending.some(a => a.fromPlayerId === me);
+  const handLocked = !!pick || !!confirming || awaitingResponse;
+  const playAllowed = isMyTurn && drawn && !discarding && !gameOver && actionsLeft > 0 && !myPrompt && !awaitingResponse;
+  const canPlay = playAllowed && !pick && !confirming;
   // Once all 3 plays are used, a player holding more than 7 cards must discard to finish their turn
   const autoDiscarding = isMyTurn && drawn && actionsLeft === 0 && !handLocked && !gameOver && hand.length > HAND_LIMIT;
   const mustDiscard = isMyTurn && (discarding || autoDiscarding) && hand.length > HAND_LIMIT;
@@ -381,16 +383,21 @@ export default function GamePage() {
     document.title = 'Monopoly Deal Online';
   }, []);
 
-  // A pick can't outlive the turn or the card
+  // A late server update can invalidate a choice made while the previous play was in flight.
+  // Leave sent plays alone so their result or response can still be shown.
   useEffect(() => {
-    if (pick && (!isMyTurn || !hand.some(c => c.id === pick.card.id))) setPick(null);
-  }, [pick, isMyTurn, hand]);
+    const valid = (card: AnyCard) => playAllowed && hand.some(c => c.id === card.id);
+    if (pick && !valid(pick.card)) setPick(null);
+    if (choiceCard && !valid(choiceCard)) setChoiceCard(null);
+    if (confirming?.mode === 'ask' && !confirming.sent && confirming.card && !valid(confirming.card)) {
+      setConfirming(null);
+    }
+  }, [playAllowed, hand, pick, choiceCard, confirming]);
 
   // A new decision should start with the table unobstructed.
   useEffect(() => {
     setOpenSet(null);
     setMovingWildcard(null);
-    setChoiceCard(null);
     setDoubleHelp(null);
   }, [isMyTurn, gameOver, myPrompt?.actionId]);
 
@@ -889,7 +896,7 @@ export default function GamePage() {
       {isMyTurn && drawn && !discarding && !autoDiscarding && !(compact && handLocked) && (
         <button
           type="button"
-          className="ui-btn ui-btn-dark"
+          className="ui-btn ui-btn-dark rt-end-turn"
           disabled={handLocked}
           title={handLocked ? 'Finish your action first' : undefined}
           onClick={() => (overLimit ? setDiscarding(true) : endTurn())}

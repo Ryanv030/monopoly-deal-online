@@ -102,11 +102,16 @@ for (const engine of [chromium, webkit]) {
 
     await update({});
     await first.tap();
-    await update({ pendingActions: [{
+    const longName = { ...alex, name: 'W'.repeat(20) };
+    await update({ players: [me, longName], pendingActions: [{
       type: 'sly-deal', actionId: 'act', cardName: 'Sly Deal', fromPlayerId: alex.id,
       targetPlayerId: me.id, targetCardId: 'target', awaitingPlayerId: me.id, justSayNoCount: 0,
     }] });
+    const response = page.getByRole('dialog').filter({ hasText: longName.name });
+    await response.waitFor();
+    assert.ok(await response.evaluate(el => el.scrollWidth <= el.clientWidth), 'Clipped response');
     await button('See the table').tap();
+    await checkTapTarget(button('Back to answer'));
     await sheet.waitFor({ state: 'hidden' });
     await page.setViewportSize({ width: 568, height: 320 });
     await first.tap();
@@ -147,6 +152,34 @@ for (const engine of [chromium, webkit]) {
     assert.deepEqual(events.filter(([name]) => name === 'discard-card'), [['discard-card', { cardId: 'sly' }]]);
     assert.ok(events.some(([name]) => name === 'draw-cards'));
     assert.ok(!events.some(([name]) => name === 'end-turn'));
+
+    // A second tap near the right edge of Bank must not land on End turn.
+    const end = button('End turn');
+    await first.tap();
+    const bank = await page.locator('.rt-controls button').filter({ hasText: /^Bank/ }).boundingBox();
+    const point = [bank.x + bank.width * 0.75, bank.y + bank.height / 2];
+    const before = await end.boundingBox();
+    await page.touchscreen.tap(...point);
+    await button('Play card').waitFor();
+    await page.touchscreen.tap(...point);
+    assert.equal((await end.boundingBox()).x, before.x);
+    await update({ ...myTurn, turnNumber: 3, myHand: hand.slice(1), actionsLeft: 2 });
+    assert.deepEqual(events.filter(([name]) => name === 'play-card'), [
+      ['play-card', { cardId: 'sly', playAsMoney: true }],
+    ]);
+    assert.ok(!events.some(([name]) => name === 'end-turn'));
+
+    // A slow final bank can be acknowledged after another confirmation has opened.
+    const birthday = { id: 'birthday', type: 'ACTION', actionType: 'ITS_MY_BIRTHDAY', value: 2 };
+    const delayed = [cash('last'), birthday, ...hand.slice(2)];
+    await update({ ...myTurn, turnNumber: 3, actionsLeft: 1, myHand: delayed });
+    await first.tap();
+    await page.locator('.rt-controls button').filter({ hasText: /^Bank/ }).tap();
+    await page.locator('.mt-hand button').nth(1).tap();
+    await button('Play as action').tap();
+    await page.locator('.cf-pri').waitFor();
+    await update({ turnNumber: 4, myHand: delayed.slice(1) });
+    await page.locator('.cf').waitFor({ state: 'hidden' });
 
     // The normal discard-to-seven flow must still end the current turn exactly once.
     const nextTurn = { ...myTurn, turnNumber: 5 };

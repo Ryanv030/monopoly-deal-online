@@ -106,6 +106,8 @@
 }
 .mt-stage .rt-controls:empty { display: none; }
 .mt-stage .rt-controls .ui-btn { flex: 1; min-height: 46px; padding: 6px; white-space: normal; }
+/* Keep End turn in its own third even when Bank disappears between taps. */
+.mt-stage .rt-controls .rt-end-turn { flex: 0 0 calc((100% - 12px) / 3); }
 .mt-stage .rt-openset { position: relative; inset: auto; transform: none; animation: none; max-height: 92dvh; overflow-y: auto; width: min(100%, 540px); }
 .mt-stage .rt-openset-head, .mt-stage .rt-openset-foot { flex-wrap: wrap; gap: 5px; }
 .mt-stage .rt-openset-head .rent { padding: 0; }
@@ -146,6 +148,9 @@
 @media (max-width: 960px), (max-height: 540px) and (pointer: coarse) {
   .ui-backdrop { padding: 10px; }
   .ui-dialog { max-height: calc(100dvh - 24px); padding: 16px; }
+  .ui-dialog h3, .ui-dialog p:not(.card-face *), .ui-peek-bar > span, .mt-stage .rt-alert { overflow-wrap: anywhere; }
+  .ui-peek-bar > span { min-width: 0; }
+  .ui-peek-bar .ui-btn { flex: 0 0 auto; max-width: 44%; }
   .ui-dialog .flex.gap-1\.5, .ui-dialog-foot, .cf-btns { flex-wrap: wrap; }
   .ui-dialog-foot .ui-btn, .ui-peek-bar .ui-btn, .cf-btns .ui-btn, .mt-stage .ui-btn { min-height: 44px; white-space: normal; }
   .ui-peek-bar { width: calc(100% - 24px); font-size: 13px; }
