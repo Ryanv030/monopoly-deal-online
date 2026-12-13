@@ -13,6 +13,7 @@ import type { SetLook } from './setCards';
 interface Props {
   game: PlayerGameView;
   me: string;
+  promptId?: string;
   hand: AnyCard[];
   active: AnyCard | null;
   canSelect: boolean;
@@ -40,10 +41,10 @@ function title(card: AnyCard) {
   }
 }
 
-type Sheet = { kind: 'history' } | { kind: 'bank'; id: string } | { kind: 'card'; card: AnyCard };
+type Sheet = { kind: 'history' } | { kind: 'bank'; id: string } | { kind: 'hand' | 'discard'; id: string };
 
 export default function MobileTable({
-  game, me, hand, active, canSelect, onSelect, onMove, lookOf, onOpen, panel, closePanel,
+  game, me, promptId, hand, active, canSelect, onSelect, onMove, lookOf, onOpen, panel, closePanel,
   score, status, history, latest, controls, picking,
 }: Props) {
   const [sheet, setSheet] = useState<Sheet | null>(null);
@@ -51,7 +52,19 @@ export default function MobileTable({
   const players = [...game.players.filter(p => p.id !== me), ...game.players.filter(p => p.id === me)];
   const bank = sheet?.kind === 'bank' && players.find(p => p.id === sheet.id);
   const discard = game.discardPileTop;
-  const index = sheet?.kind === 'card' ? hand.findIndex(card => card.id === sheet.card.id) : -1;
+  const index = sheet?.kind === 'hand' ? hand.findIndex(card => card.id === sheet.id) : -1;
+  const preview = sheet?.kind === 'discard' && discard?.id === sheet.id ? discard : hand[index];
+  const myTurn = game.currentPlayerId === me;
+
+  // Let the player inspect again while peeking, without restoring a previous overlay.
+  useEffect(() => {
+    setSheet(null);
+  }, [game.winnerId, myTurn, promptId]);
+
+  useEffect(() => {
+    if (sheet && sheet.kind !== 'history' && !bank && !preview) setSheet(null);
+  }, [sheet, bank, preview]);
+
   const move = (offset: number) => {
     const other = hand[index + offset];
     if (index !== -1 && other) onMove(hand[index].id, other.id);
@@ -77,7 +90,7 @@ export default function MobileTable({
         {players.map(p => {
           const mine = p.id === me;
           const sets = (mine ? game.myProperties : p.propertySets).filter(s => s.properties.length || s.hasHouse || s.hasHotel);
-          const full = sets.filter(s => s.isComplete).length;
+          const full = new Set(sets.filter(s => s.isComplete).map(s => s.color)).size;
           const deciding = game.pendingActions?.some(a => a.awaitingPlayerId === p.id);
           return (
             <section key={p.id} className={`mt-player ${mine ? 'is-mine' : ''}`} aria-label={mine ? 'Your table' : p.name}>
@@ -92,7 +105,7 @@ export default function MobileTable({
                     <span>{latest || 'Waiting for the first move'}</span>
                   </button>
                   {discard ? (
-                    <button type="button" aria-label="Inspect discard" onClick={() => setSheet({ kind: 'card', card: discard })}>
+                    <button type="button" aria-label="Inspect discard" onClick={() => setSheet({ kind: 'discard', id: discard.id })}>
                       <Card card={discard} size="tiny" />
                     </button>
                   ) : <span className="mt-discard">Discard</span>}
@@ -129,7 +142,7 @@ export default function MobileTable({
         {status}
         <div className="mt-hand-head">
           <strong>{active ? title(active) : `Your hand · ${hand.length}`}</strong>
-          {active && <button type="button" onClick={() => setSheet({ kind: 'card', card: active })}>Inspect</button>}
+          {active && <button type="button" onClick={() => setSheet({ kind: 'hand', id: active.id })}>Inspect</button>}
           <button type="button" className="mt-log-button" onClick={() => setSheet({ kind: 'history' })}>Game log · {game.drawPileCount} left</button>
         </div>
         <div className="mt-hand" aria-label="Your hand">
@@ -137,7 +150,7 @@ export default function MobileTable({
           {hand.map(c => (
             <button type="button" key={c.id} aria-label={title(c)} aria-pressed={active?.id === c.id}
               onClick={e => {
-                if (!canSelect) return setSheet({ kind: 'card', card: c });
+                if (!canSelect) return setSheet({ kind: 'hand', id: c.id });
                 e.currentTarget.scrollIntoView({ block: 'nearest', inline: 'nearest' });
                 onSelect(c);
               }}>
@@ -153,17 +166,17 @@ export default function MobileTable({
         <div className="ui-backdrop" onClick={() => setSheet(null)}>
           <div className="ui-dialog ui-pane mt-sheet" role="dialog" aria-modal="true" aria-labelledby="mt-title" onClick={e => e.stopPropagation()}>
             <div className="mt-sheet-head">
-              <h3 id="mt-title">{bank ? `${bank.name} · ${money(bank.bankValue)}` : sheet.kind === 'card' ? title(sheet.card) : 'Table activity'}</h3>
+              <h3 id="mt-title">{bank ? `${bank.name} · ${money(bank.bankValue)}` : preview ? title(preview) : 'Table activity'}</h3>
               <button type="button" className="ui-btn ui-btn-secondary" onClick={() => setSheet(null)}>Close</button>
             </div>
             {sheet.kind === 'history' && <>
               <p>Deck · {game.drawPileCount} left</p>
               <p>Discard · {discard
-                ? <button type="button" className="underline" onClick={() => setSheet({ kind: 'card', card: discard })}>{title(discard)}</button>
+                ? <button type="button" className="underline" onClick={() => setSheet({ kind: 'discard', id: discard.id })}>{title(discard)}</button>
                 : 'Empty'}</p>
               {history}
             </>}
-            {sheet.kind === 'card' && <div className="mt-preview"><Card card={sheet.card} /></div>}
+            {preview && <div className="mt-preview"><Card card={preview} /></div>}
             {index >= 0 && hand.length > 1 && (
               <div className="mt-order">
                 <button type="button" className="ui-btn ui-btn-secondary" disabled={index === 0} onClick={() => move(-1)}>Move left</button>

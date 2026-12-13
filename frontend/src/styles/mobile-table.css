@@ -72,7 +72,7 @@
 .mt-set.is-dimmed { opacity: .45; }
 .mt-set:is(.is-target,.is-new) { outline: 3px solid var(--brass-dark-11); }
 .mt-set.is-at-stake { outline: 3px solid var(--brick-dark-10); }
-.mt-dock { padding: 10px 0; overflow-y: auto; max-height: 56dvh; overscroll-behavior: contain; }
+.mt-dock { padding: 10px 0; overflow-y: auto; max-height: max(56dvh, min(310px, 70dvh)); overscroll-behavior: contain; }
 .mt-stage .rt-pill { width: fit-content; max-width: 95%; margin: auto; }
 .mt-stage .rt-pill .ui-badge { overflow: hidden; text-overflow: ellipsis; display: block; }
 .mt-stage .rt-step { margin: auto; width: calc(100% - 20px); gap: 8px; overflow-wrap: anywhere; }
@@ -94,8 +94,16 @@
   scrollbar-width: thin;
 }
 .mt-hand button { flex: none; scroll-snap-align: start; text-align: initial; }
-.mt-hand .card-shell { pointer-events: none; }
-.mt-stage .rt-controls { padding: 4px 10px 0; gap: 6px; }
+/* Scale the finished face so WebKit's minimum font size can't push rules over the footer. */
+.mt-hand .card-shell { pointer-events: none; overflow: clip; }
+.mt-hand .card-face { zoom: 1; transform-origin: top left; transform: scale(var(--card-zoom)); }
+.mt-stage .rt-controls {
+  position: sticky;
+  bottom: 0;
+  padding: 4px 10px 0;
+  gap: 6px;
+  background: var(--felt-dark-1);
+}
 .mt-stage .rt-controls:empty { display: none; }
 .mt-stage .rt-controls .ui-btn { flex: 1; min-height: 46px; padding: 6px; white-space: normal; }
 .mt-stage .rt-openset { position: relative; inset: auto; transform: none; animation: none; max-height: 92dvh; overflow-y: auto; width: min(100%, 540px); }
@@ -104,7 +112,10 @@
 .mt-stage .rt-openset-close { min-width: 40px; height: 40px; }
 .mt-stage .rt-openset-cards, .mt-cash { display: flex; flex-wrap: wrap; gap: 12px; padding: 6px; }
 .mt-stage .rt-alerts, .mt-stage .rt-toast { width: 94%; }
-.mt-stage .rt-alerts { max-height: 50%; overflow: auto; }
+/* Keep the skip-turn action underneath every modal, including card previews. */
+.mt-stage .rt-alerts { z-index: 45; max-height: 50%; overflow: auto; }
+.mt-stage .rt-toast { pointer-events: none; }
+.rt-viewport:has(.mt-stage .ui-backdrop) ~ .ui-peek-bar { display: none; }
 .mt-stage .rt-alert { flex-wrap: wrap; }
 .mt-stage .rt-alert .ui-btn { white-space: normal; }
 .mt-sheet { max-width: 480px; }
@@ -117,6 +128,12 @@
 .mt-order .ui-btn { padding-inline: 10px; }
 .mt-preview { display: grid; justify-content: center; padding: 10px; }
 .mt-preview .card-shell { zoom: 1.45; }
+
+@media (max-height: 640px) {
+  .mt-dock { padding-block: 6px; }
+  .mt-hand { padding-block: 11px 6px; }
+  .mt-hand .card-shell { zoom: .86; }
+}
 
 @media (orientation: landscape) and (max-height: 575px) {
   .mt-stage { grid-template: auto minmax(0, 1fr) / minmax(0, 1fr) minmax(0, 1fr); }

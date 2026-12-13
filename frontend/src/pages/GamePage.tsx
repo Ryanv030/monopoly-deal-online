@@ -179,6 +179,8 @@ export default function GamePage() {
   const [sound, setSound] = useState(soundOn);
   const [pick, setPick] = useState<Pick | null>(null);
   const [confirming, setConfirming] = useState<Confirming | null>(null);
+  // Keep the result timer running across rotation and incoming table updates.
+  const closeConfirmation = useCallback(() => setConfirming(null), []);
   const [openSet, setOpenSet] = useState<{ ownerId: string; setId: string } | null>(null);
   const [movingWildcard, setMovingWildcard] = useState<{ card: PropertyWildcard; set: PropertySet } | null>(null);
   const [newSetIds, setNewSetIds] = useState<string[]>([]);
@@ -383,6 +385,14 @@ export default function GamePage() {
   useEffect(() => {
     if (pick && (!isMyTurn || !hand.some(c => c.id === pick.card.id))) setPick(null);
   }, [pick, isMyTurn, hand]);
+
+  // A new decision should start with the table unobstructed.
+  useEffect(() => {
+    setOpenSet(null);
+    setMovingWildcard(null);
+    setChoiceCard(null);
+    setDoubleHelp(null);
+  }, [isMyTurn, gameOver, myPrompt?.actionId]);
 
   // Escape backs out of a pick; a click away closes an open set
   useEffect(() => {
@@ -747,8 +757,6 @@ export default function GamePage() {
     setOutcomes({});
     setConfirming(null);
     setPick(null);
-    setChoiceCard(null);
-    setDoubleHelp(null);
   }, [winnerId, refreshAuthUser]);
 
   if (!gameState) {
@@ -985,7 +993,7 @@ export default function GamePage() {
 
           {compact ? (
             <MobileTable
-              game={gameState} me={me} hand={shownHand}
+              game={gameState} me={me} promptId={myPrompt?.actionId} hand={shownHand}
               active={canPlay || mustDiscard ? selectedCard : null}
               canSelect={canPlay || mustDiscard}
               onSelect={card => selectCard(card.id === selectedCard?.id ? null : card)}
@@ -1142,8 +1150,8 @@ export default function GamePage() {
             setConfirming(c => (c ? { ...c, sent: true } : c));
             setPick(null);
           }}
-          onBack={() => setConfirming(null)}
-          onDone={() => setConfirming(null)}
+          onBack={closeConfirmation}
+          onDone={closeConfirmation}
         />
       )}
 

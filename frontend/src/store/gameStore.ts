@@ -210,22 +210,23 @@ export const useGameStore = create<GameStore>((set, get) => ({
         actionsLeft: state.actionsLeft,
       });
 
-      const { selectedCard, discarding } = get();
-      const stillInHand = selectedCard && state.myHand.some(c => c.id === selectedCard.id);
+      const { selectedCard, discarding, gameState } = get();
+      const sameTurn = isMyTurn && !state.winnerId && gameState?.turnNumber === state.turnNumber;
+      const selection = sameTurn && selectedCard ? state.myHand.find(c => c.id === selectedCard.id) : null;
 
       set({
         gameState: state,
         isMyTurn,
         canDrawCards,
         isDrawing: false,
-        selectedCard: stillInHand ? selectedCard : null,
-        discarding: discarding && isMyTurn && state.myHand.length > 7,
+        selectedCard: selection ?? null,
+        discarding: discarding && sameTurn && state.myHand.length > 7,
         // After a refresh, pick up the plays saved for this turn
         turnPlays: get().turnPlays.turn === -1 ? loadTurnPlays(get().roomCode) : get().turnPlays,
       });
 
       // The player asked to end their turn and has now discarded down to 7
-      if (discarding && isMyTurn && state.myHand.length <= 7 && !state.winnerId) {
+      if (discarding && sameTurn && state.myHand.length <= 7) {
         socket.emit('end-turn');
       }
     });
