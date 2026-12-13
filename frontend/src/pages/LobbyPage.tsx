@@ -91,7 +91,9 @@ export default function LobbyPage() {
                     {player.id === playerId && <span className="lb-you"> (you)</span>}
                     {!player.connected && <span className="lb-you"> · away</span>}
                   </span>
-                  {typeof player.gamesPlayed === 'number' && player.gamesPlayed > 0 && (
+                  {!player.userId ? (
+                    <span className="lb-record">Guest</span>
+                  ) : (
                     <span
                       className="lb-record"
                       title={`${player.gamesWon ?? 0} win${player.gamesWon === 1 ? '' : 's'} in ${player.gamesPlayed} game${player.gamesPlayed === 1 ? '' : 's'}`}
@@ -106,6 +108,9 @@ export default function LobbyPage() {
                 <li key={`empty-${i}`} className="lb-empty">Open seat</li>
               ))}
             </ul>
+            {players.some(p => !p.userId) && (
+              <p className="lb-note">Guests play under their name. To save wins to your account, sign in with Google before joining.</p>
+            )}
           </section>
 
           {/* Which country's cards: the host picks, everyone sees it */}

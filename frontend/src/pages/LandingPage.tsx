@@ -29,7 +29,7 @@ interface LandingPageProps {
 }
 
 export default function LandingPage({ prefilledRoomCode }: LandingPageProps) {
-  const { user, token, whatsappEnabled, googleClientId, signingIn, error: authError, signInWithGoogle, updateDisplayName, signOut } = useAuthStore();
+  const { user, token, whatsappEnabled, googleClientId, initialized, signingIn, error: authError, signInWithGoogle, updateDisplayName, signOut } = useAuthStore();
   const [playerName, setPlayerName] = useState(() => user?.displayName ?? '');
   const [roomCode, setRoomCode] = useState('');
   const nameRef = useRef<HTMLInputElement>(null);
@@ -66,6 +66,8 @@ export default function LandingPage({ prefilledRoomCode }: LandingPageProps) {
     nameRef.current?.focus();
   }, [prefilledRoomCode, user]);
 
+  const guest = initialized && googleClientId && !token;
+  const busy = !initialized || signingIn;
   const name = playerName.trim();
   const code = roomCode.trim().toUpperCase();
   const invited = !!prefilledRoomCode && code === prefilledRoomCode.toUpperCase();
@@ -79,13 +81,13 @@ export default function LandingPage({ prefilledRoomCode }: LandingPageProps) {
 
   const create = (e?: FormEvent) => {
     e?.preventDefault();
-    if (!name || signingIn) return;
+    if (!name || busy) return;
     syncProfileName();
     createRoom(name);
   };
   const join = (e?: FormEvent) => {
     e?.preventDefault();
-    if (!name || !code || signingIn) return;
+    if (!name || !code || busy) return;
     syncProfileName();
     joinRoom(code, name);
   };
@@ -136,6 +138,9 @@ export default function LandingPage({ prefilledRoomCode }: LandingPageProps) {
                 You're invited to room <strong>{code}</strong>. Add your name and join.
               </p>
             )}
+            {guest && (
+              <p className="lp-hint">You’re playing as a guest. Sign in below before joining or creating a room to save your record.</p>
+            )}
             <form onSubmit={invited ? join : create}>
               <label htmlFor="player-name" className="lp-label">Your name</label>
               <input
@@ -150,8 +155,8 @@ export default function LandingPage({ prefilledRoomCode }: LandingPageProps) {
                 maxLength={20}
               />
               {!invited && (
-                <button type="submit" className="ui-btn ui-btn-primary lp-btn lp-create" disabled={!name || signingIn}>
-                  Create a room
+                <button type="submit" className="ui-btn ui-btn-primary lp-btn lp-create" disabled={!name || busy}>
+                  {guest ? 'Create as guest' : 'Create a room'}
                 </button>
               )}
             </form>
@@ -175,9 +180,9 @@ export default function LandingPage({ prefilledRoomCode }: LandingPageProps) {
               <button
                 type="submit"
                 className={`ui-btn lp-btn ${invited ? 'ui-btn-primary' : 'ui-btn-secondary'}`}
-                disabled={!name || !code || signingIn}
+                disabled={!name || !code || busy}
               >
-                Join
+                {guest ? 'Join as guest' : 'Join'}
               </button>
             </form>
             {!user && googleClientId && (

@@ -169,7 +169,7 @@
 }
 .lp-or::before, .lp-or::after { content: ""; flex: 1; height: 1px; background: var(--felt-light-3); }
 .lp-join { display: flex; gap: 10px; }
-.lp-join .lp-btn { width: 96px; flex-shrink: 0; }
+.lp-join .lp-btn { min-width: 96px; flex-shrink: 0; }
 .lp-invite {
   font-size: 14px;
   line-height: 20px;

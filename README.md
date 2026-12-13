@@ -97,7 +97,7 @@ Anyone who can reach your server can make rooms as a guest. The server has limit
 
 ### Scores across rooms
 
-The table shows wins against the same group. The profile shows all games and wins for that account. Each finished game saves a result independently of room cleanup. The server uses stable account IDs for signed-in seats and normalised names for guests. `PLAYER_ALIASES` (e.g. `becca=bec`) applies to guest names.
+Account wins shows the same lifetime wins as the Google profile, even after a rename or a change of opponents. Group wins counts games against this exact group. A guest and a signed-in player with the same name are different seats. Guests have no account record. Each finished game saves a result independently of room cleanup. The server uses stable account IDs for signed-in seats and normalised names for guests. `PLAYER_ALIASES` (e.g. `becca=bec`) applies to guest names.
 
 Older results only recorded names for the full group. They stay in the database and existing profile totals are preserved. Account tables start a separate score because names alone cannot prove which accounts played. The server no longer credits past games to new accounts from a name match.
 

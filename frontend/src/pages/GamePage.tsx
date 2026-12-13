@@ -24,6 +24,7 @@ import ArcHand from '../components/table/ArcHand';
 import MyTable from '../components/table/MyTable';
 import { GameLog, ThisTurn } from '../components/table/Panes';
 import type { PlayStatus } from '../components/table/Panes';
+import { scoreboard } from '../utils/scoreboard';
 import { playModeFor } from '../utils/playChoice';
 import { applyHandOrder, loadHandOrder, moveInHand, saveHandOrder } from '../utils/handOrder';
 import {
@@ -159,7 +160,7 @@ export default function GamePage() {
     clearError,
   } = useGameStore();
   const scale = useStageScale();
-  const authUser = useAuthStore(s => s.user);
+  const [showGroup, setShowGroup] = useState(false);
   const refreshAuthUser = useAuthStore(s => s.refreshUser);
 
   const [choiceCard, setChoiceCard] = useState<AnyCard | null>(null);
@@ -751,9 +752,9 @@ export default function GamePage() {
   }
 
   const winner = players.find(p => p.id === gameState.winnerId);
-  // The running score for this group of players, in seat order
-  const wins = gameState.wins;
-  const score = wins ? players.map(p => ({ id: p.id, name: p.name, wins: wins[p.id] ?? 0 })) : null;
+  const { accounts, group } = scoreboard(players, gameState.wins);
+  const score = showGroup && group ? group : accounts ?? group;
+  const myRecord = players.find(p => p.id === me);
   // A new game starts once everyone at the table has asked for one
   const readyIds = gameState.playAgainReady ?? [];
   const iWantAgain = readyIds.includes(me);
@@ -907,12 +908,19 @@ export default function GamePage() {
           </header>
 
           {score && (
-            <aside className="rt-score" aria-label="Games won by these players">
-              <span className="rt-score-title">Games won</span>
+            <aside className="rt-score" aria-label="Games won">
+              {accounts && group ? (
+                <div className="rt-score-switch" role="group" aria-label="Show wins">
+                  <button type="button" aria-pressed={!showGroup} onClick={() => setShowGroup(false)}>Account wins</button>
+                  <button type="button" aria-pressed={showGroup} onClick={() => setShowGroup(true)}>Group wins</button>
+                </div>
+              ) : (
+                <span className="rt-score-title">{accounts ? 'Account wins' : 'Group wins'}</span>
+              )}
               {score.map(s => (
-                <span key={s.id} className="rt-room rt-score-chip" title={`${s.name}: ${s.wins} won`}>
+                <span key={s.id} className="rt-room rt-score-chip" title={`${s.name} · ${s.value}${typeof s.value === 'number' ? ' wins' : ''}`}>
                   <span className="rt-score-name">{s.name}</span>
-                  <b>{s.wins}</b>
+                  <b>{s.value}</b>
                 </span>
               ))}
             </aside>
@@ -1146,15 +1154,21 @@ export default function GamePage() {
               </div>
             )}
             <p>3 full property sets.</p>
-            {score && (
+            {accounts && (
               <p className="rt-score-line">
-                <span>Games won</span>
-                {score.map(s => <span key={s.id}>{s.name} <b>{s.wins}</b></span>)}
+                <span>Account wins</span>
+                {accounts.map(s => <span key={s.id}>{s.name} <b>{s.value}</b></span>)}
               </p>
             )}
-            {authUser && authUser.gamesPlayed > 0 && (
+            {group && (
+              <p className="rt-score-line">
+                <span>Group wins</span>
+                {group.map(s => <span key={s.id}>{s.name} <b>{s.value}</b></span>)}
+              </p>
+            )}
+            {myRecord?.gamesPlayed !== undefined && (
               <p className="text-xs text-[var(--felt-light-10)] mt-1">
-                Your record: {authUser.gamesWon} win{authUser.gamesWon === 1 ? '' : 's'} in {authUser.gamesPlayed} game{authUser.gamesPlayed === 1 ? '' : 's'}
+                Your record: {myRecord.gamesWon} win{myRecord.gamesWon === 1 ? '' : 's'} in {myRecord.gamesPlayed} game{myRecord.gamesPlayed === 1 ? '' : 's'}
               </p>
             )}
             <p className="text-sm">
