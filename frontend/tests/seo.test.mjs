@@ -27,6 +27,8 @@ test('public pages have unique search metadata, readable content and working lin
     assert.ok(html.includes(`<link rel="canonical" href="https://mdeal.online${path}"`));
     assert.ok(html.includes(`<meta property="og:title" content="${title}"`));
     assert.doesNotMatch(html, /noindex/);
+    const head = html.split('</head>')[0];
+    assert.equal(/<meta name="google-site-verification" content="[^"]+"/.test(head), path === '/');
     const body = html.split('<noscript>')[0].split('<body>')[1];
     assert.equal(body.match(/<h1>/g)?.length, 1);
     assert.ok(body.includes(text), path);

@@ -93,6 +93,8 @@ function headFor(page: PageHead): string {
     `<meta name="twitter:image:alt" content="${esc(page.imageAlt)}" />`,
   ];
   if (page.path === '/' && !page.noindex) {
+    // Search Console rechecks ownership, so keep this on the public homepage.
+    tags.push('<meta name="google-site-verification" content="VbC3X4Z9EvVMuHB5ufUkqXvDnDpQLdDEpmmjzy9Ht0s" />');
     const app = {
       '@context': 'https://schema.org',
       '@type': 'WebApplication',
