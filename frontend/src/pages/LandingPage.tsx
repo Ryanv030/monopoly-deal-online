@@ -103,9 +103,9 @@ export default function LandingPage({ prefilledRoomCode }: LandingPageProps) {
       <section className="lp-hero">
         <div className="lp-copy">
           <span className="lp-pill">Free · 2 to 5 players · No sign-up needed</span>
-          <h1>Monopoly Deal,<br />online with friends.</h1>
+          <h1>Monopoly Deal<br />online with friends.</h1>
           <p className="lp-lede">
-            Make a room, send the code, and play at the same table from anywhere. Every rule is handled for you.
+            Create a private room, choose US or UK cards and send your friends the link. Play in your browser with no download.
           </p>
 
           <div className="ui-pane lp-form">
@@ -185,7 +185,7 @@ export default function LandingPage({ prefilledRoomCode }: LandingPageProps) {
                 {guest ? 'Join as guest' : 'Join'}
               </button>
             </form>
-            {!user && googleClientId && (
+            {initialized && !user && googleClientId && (
               <>
                 <div className="lp-or">or sign in to track your wins</div>
                 <GoogleSignInButton
@@ -229,7 +229,11 @@ export default function LandingPage({ prefilledRoomCode }: LandingPageProps) {
               <li key={text} className="lp-chip"><span style={{ background: dot }} />{text}</li>
             ))}
           </ul>
-          <a href="/how-to-play" className="lp-more">Read the full rules</a>
+          <nav className="lp-guides" aria-label="Monopoly Deal guides">
+            <a href="/how-to-play" className="lp-more">Full rules and card guide</a>
+            <a href="/two-player" className="lp-more">Playing with two people</a>
+            <a href="/just-say-no" className="lp-more">Just Say No and Deal Breaker</a>
+          </nav>
           <p className="lp-tip">Free to play, with no ads. If you’re enjoying it, <TipLink>buy me a coffee</TipLink>.</p>
           <p className="lp-foot">
             A fan project. Not affiliated with or endorsed by Hasbro, which owns Monopoly and Monopoly Deal.

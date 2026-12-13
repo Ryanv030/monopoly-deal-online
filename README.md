@@ -117,7 +117,9 @@ To enable this on a server:
 
 ### Page titles and share previews
 
-Each page's title, description and share preview live in `frontend/seo.ts`. Link previews don't run the app, so the build writes a separate HTML file for the guide (`how-to-play.html`) and for invite links (`invite.html`), and `frontend/vercel.json` points each address at its file.
+Run `npm run build` in `frontend/` to build the client and render the public React routes into HTML. The page list in `frontend/seo.ts` supplies titles, descriptions, share previews and sitemap URLs. Vercel serves the extensionless paths and rewrites room links to an empty, noindex invite page. Test the built files with `node --test tests/seo.test.mjs`.
+
+The server logs public arrivals as `Public entry: rules.google` and similar labels on the configuration request. These count page loads, including possible bots and refreshes. Internal links and room pages are excluded. An unavailable referrer is recorded as `unknown`. No query text, room code or full referrer is sent in this label.
 
 The share images in `frontend/public/share-*.png` are screenshots of a dev-only page. To remake them, run the frontend dev server, open `/dev/share-image?v=home` (or `rules`, `invite`) in a 1200×630 window, and screenshot the picture.
 

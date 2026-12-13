@@ -1,8 +1,7 @@
-import { useEffect, useRef } from 'react';
+import { lazy, Suspense, useEffect, useRef } from 'react';
 import type { ReactNode } from 'react';
 import SiteHeader from './components/SiteHeader';
 import {
-  BrowserRouter,
   Routes,
   Route,
   Navigate,
@@ -12,11 +11,13 @@ import {
 import { useGameStore } from './store/gameStore';
 import { useAuthStore } from './store/authStore';
 import LandingPage from './pages/LandingPage';
+import { TwoPlayerGuide, JustSayNoGuide } from './pages/QuickGuides';
 import LobbyPage from './pages/LobbyPage';
-import GamePage from './pages/GamePage';
 import CardGalleryPage from './pages/CardGalleryPage';
 import HowToPlayPage from './pages/HowToPlayPage';
 import ShareImagePage from './pages/ShareImagePage';
+
+const GamePage = lazy(() => import('./pages/GamePage'));
 
 /** A waiting screen in the site's style, while the game connects. */
 function StatusScreen({ title, children }: { title: string; children?: ReactNode }) {
@@ -165,7 +166,11 @@ function GameContainer() {
   // Show lobby or game based on status
   // A finished game stays on the table so everyone can see who won
   if (gameState?.status === 'IN_PROGRESS' || gameState?.status === 'COMPLETED') {
-    return <GamePage />;
+    return (
+      <Suspense fallback={<StatusScreen title="Loading table…" />}>
+        <GamePage />
+      </Suspense>
+    );
   } else {
     return <LobbyPage />;
   }
@@ -204,6 +209,8 @@ function AppRouter() {
     <Routes>
       <Route path="/" element={<LandingPageWrapper />} />
       <Route path="/how-to-play" element={<HowToPlayPage />} />
+      <Route path="/two-player" element={<TwoPlayerGuide />} />
+      <Route path="/just-say-no" element={<JustSayNoGuide />} />
       <Route path="/game/:roomCode" element={<GameContainer />} />
       {import.meta.env.DEV && <Route path="/dev/cards" element={<CardGalleryPage />} />}
       {import.meta.env.DEV && <Route path="/dev/share-image" element={<ShareImagePage />} />}
@@ -215,9 +222,7 @@ function AppRouter() {
 function App() {
   return (
     <div className="min-h-screen bg-retro-table retro-noise">
-      <BrowserRouter>
-        <AppRouter />
-      </BrowserRouter>
+      <AppRouter />
     </div>
   );
 }

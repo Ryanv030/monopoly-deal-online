@@ -4,6 +4,7 @@ import { Server } from 'socket.io';
 import cors from 'cors';
 import dotenv from 'dotenv';
 import { PrismaClient } from '@prisma/client';
+import { isTrafficLabel } from '../../shared/traffic';
 import { SocketEvents } from '../../shared/types';
 import { inviteFriends, whatsappConfig } from './whatsapp';
 import { whatsappRoutes } from './whatsappRoutes';
@@ -103,7 +104,9 @@ app.get('/test-cors', (req, res) => {
 
 // ---------- Optional Google sign-in and player profile ----------
 
-app.get('/auth/config', (_req, res) => {
+app.get('/auth/config', (req, res) => {
+  const entry = req.query.entry;
+  if (isTrafficLabel(entry)) console.log(`Public entry: ${entry}`);
   res.json({ googleClientId: googleClientId(), whatsappEnabled: !!whatsapp });
 });
 

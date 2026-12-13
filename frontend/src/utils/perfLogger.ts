@@ -1,6 +1,6 @@
 // Performance logging utility for debugging
 
-const ENABLE_PERF_LOGGING = true;
+const ENABLE_PERF_LOGGING = import.meta.env.DEV;
 
 export function logRender(componentName: string) {
   if (!ENABLE_PERF_LOGGING) return;

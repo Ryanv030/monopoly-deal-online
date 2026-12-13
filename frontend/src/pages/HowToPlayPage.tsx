@@ -85,11 +85,10 @@ function Count({ n }: { n: number }) {
 export default function HowToPlayPage() {
   // The guide follows the edition picked here; put back whatever the app had on the way out
   // ?cards=UK opens it on the cards a game is using
-  const [edition, setEd] = useState<Edition>(() => {
-    const asked = new URLSearchParams(window.location.search).get('cards')?.toUpperCase();
-    return isEdition(asked) ? asked : getEdition();
-  });
+  const [edition, setEd] = useState<Edition>(getEdition);
   useEffect(() => {
+    const asked = new URLSearchParams(window.location.search).get('cards')?.toUpperCase();
+    if (isEdition(asked)) setEd(asked);
     const before = getEdition();
     return () => setEdition(before);
   }, []);
@@ -101,7 +100,11 @@ export default function HowToPlayPage() {
     return () => { document.title = before; };
   }, []);
 
-  const deck: AnyCard[] = useMemo(() => localiseDeck(createDeck(), edition), [edition]);
+  // Undo the shuffle so the guide hydrates with the same examples in every browser.
+  const deck: AnyCard[] = useMemo(() => {
+    const cards = createDeck().sort((a, b) => Number(a.id.slice(5)) - Number(b.id.slice(5)));
+    return localiseDeck(cards, edition);
+  }, [edition]);
   const of = <T extends AnyCard>(type: string) => deck.filter(c => c.type === type) as T[];
   const moneyCards = tally(of<AnyCard>(CardType.MONEY), c => String(c.value));
   const properties = of<PropertyCard>(CardType.PROPERTY);
@@ -136,10 +139,10 @@ export default function HowToPlayPage() {
 
       <header className="hp-hero">
         <span className="lp-pill">Rules</span>
-        <h1>How to play</h1>
+        <h1>How to play Monopoly Deal</h1>
         <p className="lp-lede">
           Collect three complete property sets before anyone else. Bank money, charge rent and steal from your friends
-          to get there. The game handles the rules; this is what it’s doing.
+          to get there. Playing head-to-head? See the <a href="/two-player">two-player guide</a>.
         </p>
         <div className="hp-edition" role="radiogroup" aria-label="Show the cards from">
           {EDITIONS.map(e => (
@@ -371,7 +374,7 @@ export default function HowToPlayPage() {
               </p>
               <p>
                 The other player can answer your No with a No of their own, which puts the action back on. This can go back
-                and forth until someone runs out. If you don’t hold one, steals happen straight away without asking you.
+                and forth until someone runs out. <a href="/just-say-no">See a Deal Breaker example</a>.
               </p>
               <p className="hp-aside">
                 It works against rent, Debt Collector, It’s My Birthday, Sly Deal, Forced Deal and Deal Breaker. With It’s

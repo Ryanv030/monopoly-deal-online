@@ -1,17 +1,15 @@
-import type { Plugin } from 'vite';
-
 /*
  * Titles, descriptions and share previews for each page. Link previews (Slack,
  * iMessage, Discord, WhatsApp, X) and most crawlers read the HTML without
  * running the app, so each page that needs its own preview gets its own HTML
- * file at build time. vercel.json sends each path to its file.
+ * file at build time. Vercel serves these files at their extensionless paths.
  */
 
 export const SITE = 'https://mdeal.online';
 const NAME = 'Monopoly Deal Online';
 
 interface PageHead {
-  /** The built file, served for the paths listed in vercel.json */
+  /** The HTML file served by Vercel */
   file: string;
   title: string;
   description: string;
@@ -25,9 +23,9 @@ interface PageHead {
 export const PAGES: PageHead[] = [
   {
     file: 'index.html',
-    title: `${NAME} · Play free with friends`,
+    title: 'Play Monopoly Deal Online Free with Friends',
     description:
-      'Play Monopoly Deal online with 2 to 5 friends. Free, no sign-up: make a room, send the code and play in your browser, with US or UK cards.',
+      'Play Monopoly Deal online for free with 2–5 players. Create a private room, share the link and play with US or UK cards. No download or sign-up needed.',
     path: '/',
     image: '/share-home.png',
     imageAlt: 'Monopoly Deal, online with friends. A hand of cards fanned over a green card table.',
@@ -40,6 +38,22 @@ export const PAGES: PageHead[] = [
     path: '/how-to-play',
     image: '/share-rules.png',
     imageAlt: 'How to play Monopoly Deal. A hand of cards fanned over a green card table.',
+  },
+  {
+    file: 'two-player.html',
+    title: 'Monopoly Deal for Two Players | Setup, Rules and Strategy',
+    description: 'Play Monopoly Deal with two people. Learn how to start a private game, what to draw and how to protect your last property in a head-to-head match.',
+    path: '/two-player',
+    image: '/share-rules.png',
+    imageAlt: 'A hand of Monopoly Deal cards on a green table.',
+  },
+  {
+    file: 'just-say-no.html',
+    title: 'Monopoly Deal Just Say No Rules | Deal Breaker and Rent',
+    description: 'Can you cancel a Deal Breaker or answer a Just Say No? Follow a card-by-card example and see what happens to doubled rent and other players.',
+    path: '/just-say-no',
+    image: '/share-rules.png',
+    imageAlt: 'A hand of Monopoly Deal cards on a green table.',
   },
   {
     // Every /game/CODE link. The room code isn't known here, so it's a general invite
@@ -97,22 +111,6 @@ function headFor(page: PageHead): string {
 const MARK = /<!-- page-head -->[\s\S]*?<!-- \/page-head -->/;
 const block = (page: PageHead) => `<!-- page-head -->\n${headFor(page)}\n    <!-- /page-head -->`;
 
-/** Fills the page head in index.html, then writes a copy for every other page. */
-export function pageHeads(): Plugin {
-  return {
-    name: 'page-heads',
-    transformIndexHtml: html => html.replace(MARK, block(PAGES[0])),
-    // Runs after Vite has added index.html, with its hashed script names, to the bundle
-    generateBundle: {
-      order: 'post',
-      handler(_, bundle) {
-        const index = bundle['index.html'];
-        if (!index || index.type !== 'asset') throw new Error('page-heads: index.html is not in the bundle');
-        const html = String(index.source);
-        for (const page of PAGES.slice(1)) {
-          this.emitFile({ type: 'asset', fileName: page.file, source: html.replace(MARK, block(page)) });
-        }
-      },
-    },
-  };
+export function withHead(html: string, page: PageHead) {
+  return html.replace(MARK, () => block(page));
 }

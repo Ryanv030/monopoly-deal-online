@@ -1,4 +1,5 @@
 import { create } from 'zustand';
+import { trafficLabel } from '../../../shared/traffic';
 import type { AuthUser } from '../../../shared/types';
 
 const BACKEND_URL = import.meta.env.VITE_BACKEND_URL || 'http://localhost:3001';
@@ -52,7 +53,8 @@ export const useAuthStore = create<AuthStore>((set, get) => ({
     if (get().initialized) return;
     const token = get().token;
 
-    const configPromise = fetch(`${BACKEND_URL}/auth/config`)
+    const entry = trafficLabel(window.location.pathname, window.location.origin, document.referrer);
+    const configPromise = fetch(`${BACKEND_URL}/auth/config${entry ? '?entry=' + entry : ''}`)
       .then(res => res.ok ? res.json() : null)
       .catch(() => null);
 
