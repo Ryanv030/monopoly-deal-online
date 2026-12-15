@@ -201,6 +201,7 @@ function tone(
     filterFreq?: number;
     filterEndFreq?: number;
   },
+  output: AudioNode = a.destination,
 ) {
   const osc = a.createOscillator();
   const gain = a.createGain();
@@ -222,9 +223,9 @@ function tone(
     if (opts.filterEndFreq !== undefined) {
       filter.frequency.exponentialRampToValueAtTime(opts.filterEndFreq, opts.start + opts.duration);
     }
-    osc.connect(filter).connect(gain).connect(a.destination);
+    osc.connect(filter).connect(gain).connect(output);
   } else {
-    osc.connect(gain).connect(a.destination);
+    osc.connect(gain).connect(output);
   }
 
   osc.start(opts.start);
@@ -626,4 +627,38 @@ function justSayNoSound(a: AudioContext): number {
   });
 
   return 480;
+}
+
+/** Three card landings, then a rising chord as the crown lands. */
+export function playVictorySound() {
+  let stopped = false;
+  let bus: GainNode | undefined;
+  withAudio('victory', a => {
+    if (stopped) return 0;
+    bus = a.createGain();
+    bus.gain.value = 0.32;
+    bus.connect(a.destination);
+    const now = a.currentTime;
+    const note = (time: number, freq: number, duration: number, peak: number, type: OscillatorType = 'sine', endFreq = freq) =>
+      tone(a, { start: now + time, freq, endFreq, duration, peak, type, attack: 0.013 }, bus);
+    [523.25, 659.25, 784].forEach((freq, i) => {
+      const start = 0.45 + i * 0.36;
+      note(start, 157, 0.21, 0.7, 'sine', 44);
+      note(start + 0.025, freq, 0.7, 0.36, 'triangle');
+      note(start + 0.045, freq * 2, 0.44, 0.18);
+    });
+    note(2.04, 98, 0.46, 0.24, 'triangle', 392);
+    note(2.51, 170, 0.83, 1, 'sine', 32);
+    [261.63, 329.63, 392, 523.25, 659.25, 784, 1046.5].forEach((freq, i) => {
+      note(2.52 + i * 0.025, freq, 2, 0.27, 'triangle');
+      note(2.53 + i * 0.025, freq * 1.004, 1.65, 0.15);
+      note(2.9 + i * 0.079, freq * 2, 1.4, 0.13);
+      note(3.57 + i * 0.098, freq * 2, 1.5, 0.05);
+    });
+    return 5600;
+  });
+  return () => {
+    stopped = true;
+    bus?.disconnect();
+  };
 }

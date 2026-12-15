@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import Victory from '../components/victory/Victory';
 import TipLink from '../components/TipLink';
 import type { CSSProperties, ReactNode } from 'react';
 import { useNavigate } from 'react-router-dom';
@@ -40,7 +41,6 @@ import {
 } from '../utils/sound';
 import { ACTION_NAMES, cardForAction, findOnTable, playLabel } from '../utils/playLabel';
 import { canDropOnAction, canDropOnDiscard } from '../dnd/dropValidation';
-import { colorDisplayNames, setVar } from '../utils/colors';
 import { ActionType, CardType } from '../../../shared/types';
 import type {
   ActionCard,
@@ -1151,7 +1151,7 @@ export default function GamePage() {
         />
       )}
 
-      {confirming && (
+      {confirming && !gameOver && (
         <ConfirmPane
           key={confirming.scene.kind + (confirming.card?.id ?? '') + (confirming.watch ? '' : '-done')}
           scene={confirming.scene}
@@ -1209,55 +1209,41 @@ export default function GamePage() {
       )}
 
       {gameOver && (
-        <div className="ui-backdrop">
-          <div role="dialog" aria-modal="true" aria-labelledby="game-over-title" className="ui-dialog ui-pane max-w-md text-center">
-            <p className="ui-eyebrow">Game over</p>
-            <h3 id="game-over-title" className="!text-3xl !leading-tight">
-              {gameState.winnerId === me ? 'You win!' : `${winner?.name || 'Someone'} wins!`}
-            </h3>
-            {winner && (
-              <div className="flex justify-center gap-2 my-3" aria-hidden="true">
-                {winner.propertySets.filter(s => s.isComplete).map(s => (
-                  <span key={s.id} className="w-8 h-11 rounded-md" style={{ background: setVar(s.color) }} title={colorDisplayNames[s.color]} />
-                ))}
-              </div>
-            )}
-            <p>3 full property sets.</p>
-            {accounts && (
-              <p className="rt-score-line">
-                <span>Account wins</span>
-                {accounts.map(s => <span key={s.id}>{s.name} <b>{s.value}</b></span>)}
-              </p>
-            )}
-            {group && (
-              <p className="rt-score-line">
-                <span>Group wins</span>
-                {group.map(s => <span key={s.id}>{s.name} <b>{s.value}</b></span>)}
-              </p>
-            )}
-            {myRecord?.gamesPlayed !== undefined && (
-              <p className="text-xs text-[var(--felt-light-10)] mt-1">
-                Your record: {myRecord.gamesWon} win{myRecord.gamesWon === 1 ? '' : 's'} in {myRecord.gamesPlayed} game{myRecord.gamesPlayed === 1 ? '' : 's'}
-              </p>
-            )}
-            <p className="text-sm">
-              {iWantAgain
-                ? `Waiting for ${names(notReady)} to agree to a new game.`
-                : othersReady.length > 0
-                  ? `${names(othersReady)} ${othersReady.length === 1 ? 'wants' : 'want'} to play again.`
-                  : 'Everyone at the table has to agree before a new game is dealt.'}
+        <Victory key={winnerId} winner={winner} isMe={winnerId === me}>
+          {accounts && (
+            <p className="rt-score-line">
+              <span>Account wins</span>
+              {accounts.map(s => <span key={s.id}>{s.name} <b>{s.value}</b></span>)}
             </p>
-            <div className="ui-dialog-foot !justify-center">
-              <button type="button" className="ui-btn ui-btn-secondary" aria-haspopup="dialog"
-                onClick={() => tauntDialog.current?.showModal()}>Taunts</button>
-              <button type="button" onClick={handleLeave} className="ui-btn ui-btn-secondary">Leave table</button>
-              <button type="button" onClick={playAgain} disabled={iWantAgain} className="ui-btn ui-btn-primary">
-                {iWantAgain ? 'Waiting…' : 'Play again'}
-              </button>
-            </div>
-            <p className="rt-tip">Enjoyed the game? <TipLink>Buy me a coffee</TipLink></p>
+          )}
+          {group && (
+            <p className="rt-score-line">
+              <span>Group wins</span>
+              {group.map(s => <span key={s.id}>{s.name} <b>{s.value}</b></span>)}
+            </p>
+          )}
+          {myRecord?.gamesPlayed !== undefined && (
+            <p className="text-xs text-[var(--felt-light-10)] mt-1">
+              Your record: {myRecord.gamesWon} win{myRecord.gamesWon === 1 ? '' : 's'} in {myRecord.gamesPlayed} game{myRecord.gamesPlayed === 1 ? '' : 's'}
+            </p>
+          )}
+          <p className="text-sm">
+            {iWantAgain
+              ? `Waiting for ${names(notReady)} to agree to a new game.`
+              : othersReady.length > 0
+                ? `${names(othersReady)} ${othersReady.length === 1 ? 'wants' : 'want'} to play again.`
+                : 'Everyone at the table has to agree before a new game is dealt.'}
+          </p>
+          <div className="ui-dialog-foot !justify-center">
+            <button type="button" className="ui-btn ui-btn-secondary" aria-haspopup="dialog"
+              onClick={() => tauntDialog.current?.showModal()}>Taunts</button>
+            <button type="button" onClick={handleLeave} className="ui-btn ui-btn-secondary">Leave table</button>
+            <button type="button" onClick={playAgain} disabled={iWantAgain} className="ui-btn ui-btn-primary">
+              {iWantAgain ? 'Waiting…' : 'Play again'}
+            </button>
           </div>
-        </div>
+          <p className="rt-tip">Enjoyed the game? <TipLink>Buy me a coffee</TipLink></p>
+        </Victory>
       )}
     </DndProvider>
   );

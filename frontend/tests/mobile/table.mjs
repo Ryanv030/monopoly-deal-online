@@ -78,6 +78,42 @@ async function checkTapTarget(button) {
 }
 
 for (const engine of [chromium, webkit]) {
+  test(engine.name() + ' victory shows the winning sets and portrait once per game', { timeout: 20000 }, async t => {
+    const browser = await engine.launch();
+    t.after(() => browser.close());
+    const page = await browser.newPage({ viewport: { width: 375, height: 720 }, isMobile: true });
+    const errors = [];
+    page.on('pageerror', error => errors.push(error.message));
+    const { update } = await openTable(page);
+    const wild = { id: 'wild', type: 'PROPERTY_WILDCARD', colors: ['YELLOW', 'RED'], value: 3 };
+    const red = { id: 'red', color: 'RED', maxSize: 3, isComplete: true, rentValue: 6, properties: [
+      { ...property('kentucky', 'RED'), name: 'Kentucky Avenue' },
+      { ...property('indiana', 'RED'), name: 'Indiana Avenue' }, wild,
+    ] };
+    const winner = { ...me, avatarUrl: 'data:image/svg+xml,<svg xmlns="http://www.w3.org/2000/svg" width="1" height="1"/>',
+      propertySets: [...sets, ...me.propertySets, red] };
+    const won = { winnerId: me.id, status: 'COMPLETED', players: [winner, alex], myProperties: winner.propertySets };
+    await update({});
+    await update(won);
+    const scene = page.getByRole('dialog', { name: 'You win!' });
+    await scene.locator('.victory-portrait img').waitFor();
+    assert.equal(await scene.locator('.victory-set').count(), 3);
+    assert.equal(await scene.locator('.victory-card').count(), 7);
+    assert.match(await scene.textContent(), /Kentucky Avenue/);
+    assert.match(await scene.textContent(), /✓ Red/i);
+    await update({ ...won, playAgainReady: [alex.id] });
+    await page.getByRole('button', { name: 'Play again' }).waitFor({ timeout: 8500 });
+    assert.equal(await page.locator('.victory-results .card-shell').count(), 7);
+    await update({ ...won, playAgainReady: [me.id] });
+    assert.equal(await page.locator('dialog.victory').count(), 0);
+    await update({});
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await update({ ...won, winnerId: alex.id });
+    await page.getByText('Alex wins!', { exact: true }).waitFor();
+    assert.equal(await page.locator('dialog.victory').count(), 0);
+    assert.deepEqual(errors, []);
+  });
+
   test(engine.name() + ' table taunts', { timeout: 20000 }, async t => {
     const browser = await engine.launch();
     t.after(() => browser.close());
@@ -109,6 +145,7 @@ for (const engine of [chromium, webkit]) {
     assert.ok(await button('Nice play!').isDisabled());
     await page.setViewportSize({ width: 320, height: 568 });
     await update({ winnerId: alex.id, status: 'COMPLETED' });
+    await button('Skip animation').tap();
     await page.locator('.rt-taunts').waitFor({ state: 'hidden' });
     await feed.locator('div').first().waitFor({ state: 'hidden' });
     await page.locator('.ui-dialog').getByText('Taunts').tap();
@@ -166,6 +203,7 @@ for (const engine of [chromium, webkit]) {
     await sheet.waitFor({ state: 'hidden' });
     await first.tap();
     await update({ winnerId: alex.id, status: 'COMPLETED' });
+    await button('Skip animation').tap();
     await button('Play again').tap();
     send('game-started');
     const myTurn = { turnNumber: 1, currentPlayerId: me.id };

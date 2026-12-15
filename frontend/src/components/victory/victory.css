@@ -1,0 +1,60 @@
+.victory {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  max-height: none;
+  border: 0;
+  margin: 0;
+  padding: 0;
+  overflow: hidden;
+  background: #041c1a;
+}
+.victory::backdrop { background: #041c1a; }
+.victory canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+.victory-cast { position: absolute; top: 50%; left: 50%; visibility: hidden; }
+.victory-set, .victory-card, .victory-portrait { position: absolute; }
+.victory-card {
+  left: -72px;
+  top: -100px;
+  border-radius: 10px;
+  box-shadow: 0 6px 18px #00140f88, 0 0 0 2px #fff4c6;
+}
+.victory-portrait {
+  display: grid;
+  place-items: center;
+  left: -112px;
+  top: -112px;
+  width: 224px;
+  height: 224px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 50% 20%, #278674, #063f36);
+  color: #fff8dc;
+  font: 800 126px/1 Inter, sans-serif;
+  border: 9px solid #ffda66;
+  box-shadow: 0 0 0 6px #062020, 0 10px 30px #00140fcc, inset 0 0 0 3px #fffaaf;
+}
+.victory button {
+  position: absolute;
+  bottom: max(14px, env(safe-area-inset-bottom));
+  right: max(16px, env(safe-area-inset-right));
+  min-height: 44px;
+  padding: 0 18px;
+  color: #fff8dc;
+  font: 600 14px Inter, sans-serif;
+  border-radius: 24px;
+  background: #021b19c9;
+  border: 1px solid #fff8dc66;
+  cursor: pointer;
+}
+.victory button:hover { background: #0c4239; }
+.victory-results {
+  display: flex;
+  justify-content: center;
+  gap: 14px;
+  margin: 12px auto;
+}
+.victory-results > div { display: flex; align-items: center; }
+.victory-results .card-shell + .card-shell { margin-left: -60px; }
+.victory button:focus-visible { outline: 2px solid #ffda66; outline-offset: 3px; }
