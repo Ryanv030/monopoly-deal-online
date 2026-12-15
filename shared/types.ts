@@ -1,3 +1,5 @@
+import type { TauntId } from './taunts';
+
 export const CardType = {
   MONEY: 'MONEY',
   PROPERTY: 'PROPERTY',
@@ -263,6 +265,7 @@ export interface PaymentResolvedData {
 
 export interface SocketEvents {
   // Client to Server
+  'send-taunt': (id: TauntId) => void;
   'create-room': (data: CreateRoomData) => void;
   'join-room': (data: JoinRoomData) => void;
   'start-game': () => void;
@@ -281,6 +284,7 @@ export interface SocketEvents {
   'reconnect-player': (playerId: string, roomCode: string) => void;
   
   // Server to Client
+  'taunt': (data: { playerId: string; id: TauntId }) => void;
   'room-created': (data: { roomCode: string; playerId: string }) => void;
   'player-joined': (player: Player) => void;
   'player-left': (playerId: string) => void;

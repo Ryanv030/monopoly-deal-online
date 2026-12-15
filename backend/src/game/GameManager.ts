@@ -14,6 +14,8 @@ import { isEdition, localiseDeck } from '../../../shared/edition';
 import type { Edition } from '../../../shared/edition';
 import { GameEngine } from './GameEngine';
 import { knownAliases, nameKey, scoreKeys, type Seat, tableKey } from './tally';
+import { RateLimiter } from '../abuse';
+import { TAUNTS, TAUNT_COOLDOWN_MS } from '../../../shared/taunts';
 import { pastWins } from './history';
 
 // How long a player has to be gone before the others may move on without them
@@ -33,6 +35,7 @@ export class GameManager {
   private engineLoads: Map<string, Promise<GameEngine>> = new Map();
   private socketToRoom: Map<string, string> = new Map();
   private socketToPlayer: Map<string, string> = new Map();
+  private taunts = new RateLimiter(1, TAUNT_COOLDOWN_MS);
   private roomLocks: Map<string, Promise<unknown>> = new Map();
   // When each disconnected player dropped. Players with no entry dropped
   // before this server started.
@@ -73,6 +76,7 @@ export class GameManager {
    * connected are always kept. Returns how many were deleted.
    */
   async deleteOldGames(now = Date.now()): Promise<number> {
+    this.taunts.sweep(now);
     const before = (ms: number) => new Date(now - ms);
     const nobodyHere = { players: { none: { connectionStatus: 'CONNECTED' as const } } };
     const old = await this.prisma.game.findMany({
@@ -768,6 +772,15 @@ export class GameManager {
     return game?.players || [];
   }
   
+  // Table talk never touches the saved game or consumes a play.
+  sendTaunt(socketId: string, id: unknown) {
+    const roomCode = this.socketToRoom.get(socketId);
+    const playerId = this.socketToPlayer.get(socketId);
+    if (!roomCode || !playerId || !TAUNTS.some(t => t.id === id)) return;
+    if (!this.taunts.take(playerId)) return;
+    this.io.to(roomCode).emit('taunt', { playerId, id });
+  }
+
   async getRoomBySocketId(socketId: string): Promise<string | undefined> {
     return this.socketToRoom.get(socketId);
   }

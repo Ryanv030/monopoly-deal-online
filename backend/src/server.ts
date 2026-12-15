@@ -411,6 +411,8 @@ io.on('connection', (socket) => {
     }
   });
 
+  socket.on('send-taunt', id => gameManager.sendTaunt(socket.id, id));
+
   // A finished game starts again with the same players, in the same room
   socket.on('play-again', async () => {
     try {

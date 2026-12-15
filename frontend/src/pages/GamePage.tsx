@@ -21,6 +21,7 @@ import { OpenSetPanel, Seat } from '../components/table/Sets';
 import { setCards } from '../components/table/setCards';
 import type { SetLook } from '../components/table/setCards';
 import ArcHand from '../components/table/ArcHand';
+import Taunts from '../components/table/Taunts';
 import MobileTable from '../components/table/MobileTable';
 import MyTable from '../components/table/MyTable';
 import { GameLog, ThisTurn } from '../components/table/Panes';
@@ -176,6 +177,7 @@ export default function GamePage() {
   const [startDoubled, setStartDoubled] = useState(false);
   const [doubleHelp, setDoubleHelp] = useState<DoubleRentHelp | null>(null);
   const [handOrder, setHandOrder] = useState<string[]>(() => loadHandOrder(roomCode));
+  const tauntDialog = useRef<HTMLDialogElement>(null);
   const [sound, setSound] = useState(soundOn);
   const [pick, setPick] = useState<Pick | null>(null);
   const [confirming, setConfirming] = useState<Confirming | null>(null);
@@ -396,6 +398,7 @@ export default function GamePage() {
 
   // A new decision should start with the table unobstructed.
   useEffect(() => {
+    tauntDialog.current?.close();
     setOpenSet(null);
     setMovingWildcard(null);
     setDoubleHelp(null);
@@ -952,6 +955,7 @@ export default function GamePage() {
 
   return (
     <DndProvider backend={HTML5Backend}>
+      <Taunts dialog={tauntDialog} />
       <div className="rt-viewport">
         <div className={compact ? "mt-stage" : "rt-stage"} style={compact ? undefined : { transform: `translate(-50%, -50%) scale(${scale})` } as CSSProperties}>
           {!compact && <div className="rt-top" aria-hidden="true" />}
@@ -974,6 +978,10 @@ export default function GamePage() {
               {sound ? 'Sound on' : 'Sound off'}
             </button>
             <a href={`/how-to-play?cards=${gameState.edition ?? 'US'}`} target="_blank" rel="noreferrer" className="rt-room rt-rules">Rules</a>
+            {!gameOver && (
+              <button type="button" className="rt-room rt-taunt-button" aria-haspopup="dialog"
+                onClick={() => tauntDialog.current?.showModal()}>Taunts</button>
+            )}
           </header>
 
           {!compact && scoreboardView}
@@ -1240,6 +1248,8 @@ export default function GamePage() {
                   : 'Everyone at the table has to agree before a new game is dealt.'}
             </p>
             <div className="ui-dialog-foot !justify-center">
+              <button type="button" className="ui-btn ui-btn-secondary" aria-haspopup="dialog"
+                onClick={() => tauntDialog.current?.showModal()}>Taunts</button>
               <button type="button" onClick={handleLeave} className="ui-btn ui-btn-secondary">Leave table</button>
               <button type="button" onClick={playAgain} disabled={iWantAgain} className="ui-btn ui-btn-primary">
                 {iWantAgain ? 'Waiting…' : 'Play again'}

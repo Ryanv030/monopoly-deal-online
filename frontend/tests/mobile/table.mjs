@@ -78,6 +78,45 @@ async function checkTapTarget(button) {
 }
 
 for (const engine of [chromium, webkit]) {
+  test(engine.name() + ' table taunts', { timeout: 20000 }, async t => {
+    const browser = await engine.launch();
+    t.after(() => browser.close());
+    const page = await browser.newPage({ viewport: { width: 320, height: 568 }, hasTouch: true, isMobile: true });
+    page.setDefaultTimeout(5000);
+    const { send, update, events } = await openTable(page);
+    const button = name => page.getByRole('button', { name, exact: true });
+    await update({});
+    for (const [width, height] of [[320, 568], [568, 320], [1440, 900]]) {
+      await page.setViewportSize({ width, height });
+      await checkTapTarget(button('Taunts'));
+      await checkTapTarget(page.getByText('Rules', { exact: true }));
+      await button('Taunts').tap();
+      await checkTapTarget(button('Rent’s due, sunshine.'));
+      await checkTapTarget(button('Nice play!'));
+      await page.keyboard.press('Escape');
+      await page.locator('.rt-taunts').waitFor({ state: 'hidden' });
+    }
+    await button('Taunts').tap();
+    await button('Rent’s due, sunshine.').tap();
+    await page.locator('.rt-taunts').waitFor({ state: 'hidden' });
+    send('taunt', { playerId: 'a', id: 'rent' });
+    send('taunt', { playerId: 'b', id: 'play' });
+    const feed = page.getByRole('log', { name: 'Table talk' });
+    await feed.getByText('Alex Nice play!').waitFor();
+    assert.match(await feed.innerText(), /You.*Rent’s due/);
+    assert.deepEqual(events.filter(([name]) => name === 'send-taunt'), [['send-taunt', 'rent']]);
+    await button('Taunts').tap();
+    assert.ok(await button('Nice play!').isDisabled());
+    await page.setViewportSize({ width: 320, height: 568 });
+    await update({ winnerId: alex.id, status: 'COMPLETED' });
+    await page.locator('.rt-taunts').waitFor({ state: 'hidden' });
+    await feed.locator('div').first().waitFor({ state: 'hidden' });
+    await page.locator('.ui-dialog').getByText('Taunts').tap();
+    await button('Good game, everyone!').tap();
+    await page.locator('.rt-taunts').waitFor({ state: 'hidden' });
+    assert.deepEqual(events.filter(([name]) => name === 'send-taunt').at(-1), ['send-taunt', 'gg']);
+  });
+
   test(engine.name() + ' mobile turn and response controls', { timeout: 30000 }, async t => {
     const browser = await engine.launch();
     t.after(() => browser.close());

@@ -169,3 +169,13 @@
 @media (max-height: 430px) {
   .cf-stage { display: none; }
 }
+
+@media (max-width: 960px), (max-height: 540px) and (pointer: coarse) {
+  .rt-taunt-feed { top: calc(52px + env(safe-area-inset-top)); }
+}
+
+@media (max-width: 420px), (orientation: landscape) and (max-height: 575px) {
+  .mt-stage .rt-brand { gap: 4px; padding-inline: 5px; justify-content: space-between; }
+  .mt-stage .rt-brand b { display: none; }
+  .mt-stage .rt-brand .rt-room { padding-inline: 5px; white-space: nowrap; }
+}
