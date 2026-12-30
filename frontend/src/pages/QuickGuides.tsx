@@ -1,11 +1,12 @@
 import type { ReactNode } from 'react';
+import RentCalculator from '../components/RentCalculator';
 import SiteHeader from '../components/SiteHeader';
 
 function Guide({ title, intro, children }: { title: string; intro: string; children: ReactNode }) {
   return (
     <div className="lp hp">
       <SiteHeader>
-        <a href="/">Play</a>
+        <a href="/#play">Play free</a>
         <a href="/how-to-play">Full rules</a>
       </SiteHeader>
       <main>
@@ -13,12 +14,13 @@ function Guide({ title, intro, children }: { title: string; intro: string; child
           <span className="lp-pill">Quick guide</span>
           <h1>{title}</h1>
           <p className="lp-lede">{intro}</p>
+          <a className="ui-btn ui-btn-primary hp-play" href="/#play">Play free with friends</a>
         </header>
         <div className="hp-body">
           <article className="hp-main hp-quick">
             {children}
             <nav className="lp-guides" aria-label="Play or learn more">
-              <a className="lp-more" href="/">Play Monopoly Deal online</a>
+              <a className="lp-more" href="/#play">Play Monopoly Deal online</a>
               <a className="lp-more" href="/how-to-play">Full rules and card guide</a>
             </nav>
           </article>
@@ -68,13 +70,36 @@ export function JustSayNoGuide() {
       </section>
       <section className="hp-section">
         <h2>What happens to Double The Rent?</h2>
-        <p>If a player doubles 3M rent to 6M, one Just Say No cancels your entire 6M payment. You don’t owe the original 3M. If the player counters your response and you accept, the full 6M is due.</p>
+        <p>If a player <a href="/rent-calculator">doubles 3M rent to 6M</a>, one Just Say No cancels your entire 6M payment. You don’t owe the original 3M. If the player counters your response and you accept, the full 6M is due.</p>
         <p>When a <a href="/how-to-play#rent">rent card</a> charges everyone, your answer protects only you. Other players still pay or defend themselves.</p>
       </section>
       <section className="hp-section">
         <h2>Can you stop someone from winning?</h2>
         <p>Only if you can block the action that gives them the win. You can stop them stealing a complete set from you. You can’t stop them laying down a property from their own hand or completing a set by moving a wildcard.</p>
         <p>In a <a href="/two-player">two-player game</a>, consider paying a small rent from your bank if the alternative is using your only defence against a steal.</p>
+      </section>
+    </Guide>
+  );
+}
+
+export function RentGuide() {
+  return (
+    <Guide title="Monopoly Deal rent calculator"
+      intro="Pick a colour and count the properties in one set, including wildcards assigned to it. Check what each opponent owes before you play your rent card.">
+      <section className="hp-section">
+        <h2>How much rent can I charge?</h2>
+        <RentCalculator />
+        <p>A two-colour rent card charges every opponent. An any-colour rent card charges one opponent of your choice. If two friends each owe 5M, you can collect 10M in total.</p>
+      </section>
+      <section className="hp-section">
+        <h2>Do a house and hotel both count?</h2>
+        <p>Yes. A complete orange set earns 5M. A house adds 3M, bringing it to 8M. Add a hotel on top and the rent rises by another 4M to 12M. Double The Rent brings that to <strong>24M per opponent</strong>.</p>
+        <p>You need a complete set to add a house and a house to add a hotel. Railroads (stations in the UK) and utilities can’t have either. See the <a href="/how-to-play#sets">rent chart for all ten sets</a>.</p>
+      </section>
+      <section className="hp-section">
+        <h2>What if someone can’t pay the full rent?</h2>
+        <p>Suppose you charge 5M and your opponent has 2M in the bank and a property worth 1M. They give you both and owe nothing more. Cards in their hand stay there.</p>
+        <p>If their only card on the table is worth 10M, they have to give you the whole card. There’s no change. A <a href="/just-say-no">Just Say No can cancel rent</a>, even when it’s doubled.</p>
       </section>
     </Guide>
   );

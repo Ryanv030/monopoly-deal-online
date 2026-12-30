@@ -268,7 +268,7 @@ export interface SocketEvents {
   'send-taunt': (id: TauntId) => void;
   'create-room': (data: CreateRoomData) => void;
   'join-room': (data: JoinRoomData) => void;
-  'start-game': () => void;
+  'start-game': (entry?: string) => void;
   'play-again': () => void;
   'draw-cards': () => void;
   'play-card': (data: PlayCardData) => void;

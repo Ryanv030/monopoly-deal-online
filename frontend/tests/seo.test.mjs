@@ -6,11 +6,15 @@ const read = file => readFileSync(new URL('../dist/' + file, import.meta.url), '
 const pages = new Map([
   ['/', 'Create a room'],
   ['/how-to-play', 'Property sets'],
+  ['/rent-calculator', 'How much rent can I charge?'],
   ['/two-player', 'When should you bank a card?'],
   ['/just-say-no', 'What happens to Double The Rent?'],
 ]);
 
 test('the sitemap lists every public page once and excludes rooms', () => {
+  const routing = JSON.parse(readFileSync(new URL('../vercel.json', import.meta.url), 'utf8'));
+  assert.equal(routing.cleanUrls, true);
+  assert.equal(routing.trailingSlash, false);
   const urls = [...read('sitemap.xml').matchAll(/<loc>(.*?)<\/loc>/g)].map(m => m[1]);
   assert.deepEqual(urls.sort(), [...pages.keys()].map(path => 'https://mdeal.online' + path).sort());
   assert.match(read('robots.txt'), /Sitemap: https:\/\/mdeal.online\/sitemap.xml/);
@@ -32,7 +36,13 @@ test('public pages have unique search metadata, readable content and working lin
     const body = html.split('<noscript>')[0].split('<body>')[1];
     assert.equal(body.match(/<h1>/g)?.length, 1);
     assert.ok(body.includes(text), path);
-    for (const [, href] of body.matchAll(/<a href="(\/[^"]*)"/g)) {
+    if (path === '/') {
+      assert.match(body, /id="play"/);
+      assert.match(body, /href="\/rent-calculator"/);
+    } else {
+      assert.match(body, /href="\/#play"/);
+    }
+    for (const [, href] of body.matchAll(/<a\b[^>]*\shref="(\/[^"]*)"/g)) {
       assert.ok(pages.has(href.split('#')[0]), href);
     }
   }

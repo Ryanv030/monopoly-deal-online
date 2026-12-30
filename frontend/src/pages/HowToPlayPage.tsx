@@ -132,7 +132,7 @@ export default function HowToPlayPage() {
   return (
     <div className="lp hp">
       <SiteHeader>
-        <a href="/">Play</a>
+        <a href="/#play">Play free</a>
         <a href={REPO_URL} target="_blank" rel="noreferrer">GitHub</a>
         <TipLink className="lp-nav-tip" />
       </SiteHeader>
@@ -350,6 +350,7 @@ export default function HowToPlayPage() {
               <p>
                 You need at least one property of the colour you charge for. The amount comes from the table under{' '}
                 <a href="#sets">Property sets</a>. If you have two sets of that colour, the bigger rent counts.
+                {' '}Use the <a href="/rent-calculator">rent calculator</a> to check a set with buildings or doubled rent.
               </p>
               <p>
                 <strong>Double The Rent</strong> goes down with the rent card, so the pair uses 2 of your 3 plays. Only one
@@ -420,6 +421,7 @@ export default function HowToPlayPage() {
               </p>
             </Section>
 
+            <a className="ui-btn ui-btn-primary hp-play" href="/#play">Play Monopoly Deal online free</a>
             <p className="lp-tip">Free to play, with no ads. If you’re enjoying it, <TipLink>buy me a coffee</TipLink>.</p>
             <p className="lp-foot">
               A fan project. Not affiliated with or endorsed by Hasbro, which owns Monopoly and Monopoly Deal.

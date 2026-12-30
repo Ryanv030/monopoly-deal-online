@@ -105,10 +105,10 @@ export default function LandingPage({ prefilledRoomCode }: LandingPageProps) {
           <span className="lp-pill">Free · 2 to 5 players · No sign-up needed</span>
           <h1>Monopoly Deal<br />online with friends.</h1>
           <p className="lp-lede">
-            Create a private room, choose US or UK cards and send your friends the link. Play in your browser with no download.
+            Send your friends a private room link and play in real time on your phone or computer. Choose US or UK cards. No download needed.
           </p>
 
-          <div className="ui-pane lp-form">
+          <div id="play" className="ui-pane lp-form">
             {user && (
               <div className="lp-account">
                 <Avatar name={user.displayName} avatarUrl={user.avatarUrl} className="lp-account-avatar" />
@@ -233,7 +233,27 @@ export default function LandingPage({ prefilledRoomCode }: LandingPageProps) {
             <a href="/how-to-play" className="lp-more">Full rules and card guide</a>
             <a href="/two-player" className="lp-more">Playing with two people</a>
             <a href="/just-say-no" className="lp-more">Just Say No and Deal Breaker</a>
+            <a href="/rent-calculator" className="lp-more">Rent calculator</a>
           </nav>
+          <section className="lp-questions" aria-labelledby="playing-online">
+            <h2 id="playing-online">Playing Monopoly Deal online</h2>
+            <details>
+              <summary>How do I play with friends?</summary>
+              <p>Enter your name and <a href="#play">create a room</a>. Send the invite link to your friends or give them the six-character room code. When everyone is in the lobby, the host starts the game. Rooms are private, so bring at least one friend.</p>
+            </details>
+            <details>
+              <summary>Can we play with just two people?</summary>
+              <p>Yes. Start as soon as both names appear in the lobby. You use the full deck, and cards that charge everyone target your one opponent. See the <a href="/two-player">two-player rules and strategy</a>.</p>
+            </details>
+            <details>
+              <summary>Can I play on my phone while a friend uses a computer?</summary>
+              <p>Yes. Each player opens the same link in their own browser. You can mix phones, tablets and computers in one game. Everyone sees the table, and only you see your hand.</p>
+            </details>
+            <details>
+              <summary>Is it free to play without an account?</summary>
+              <p>Yes. You can host or join as a guest for free, with no ads or app to install. Sign in before joining if you want to keep your win record across devices.</p>
+            </details>
+          </section>
           <p className="lp-tip">Free to play, with no ads. If you’re enjoying it, <TipLink>buy me a coffee</TipLink>.</p>
           <p className="lp-foot">
             A fan project. Not affiliated with or endorsed by Hasbro, which owns Monopoly and Monopoly Deal.

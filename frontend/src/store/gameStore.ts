@@ -1,4 +1,5 @@
 import { create } from 'zustand';
+import { recentEntry } from '../utils/entry';
 import { setSoundReporter } from '../utils/sound';
 import { io } from 'socket.io-client';
 import type { Socket } from 'socket.io-client';
@@ -379,7 +380,7 @@ export const useGameStore = create<GameStore>((set, get) => ({
     const { socket } = get();
     if (!socket) return;
     
-    socket.emit('start-game');
+    socket.emit('start-game', recentEntry());
   },
 
   chooseEdition: (edition: Edition) => {

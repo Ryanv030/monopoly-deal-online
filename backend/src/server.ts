@@ -378,7 +378,7 @@ io.on('connection', (socket) => {
     }
   });
   
-  socket.on('start-game', async () => {
+  socket.on('start-game', async (entry?: unknown) => {
     try {
       const roomCode = await gameManager.getRoomBySocketId(socket.id);
       if (!roomCode) {
@@ -387,6 +387,7 @@ io.on('connection', (socket) => {
       }
 
       await gameManager.runExclusive(roomCode, () => gameManager.startGame(roomCode, socket.id));
+      if (isTrafficLabel(entry)) console.log(`Public game started: ${entry}`);
       io.to(roomCode).emit('game-started');
       await publish(roomCode);
     } catch (error) {

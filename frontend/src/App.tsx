@@ -11,7 +11,7 @@ import {
 import { useGameStore } from './store/gameStore';
 import { useAuthStore } from './store/authStore';
 import LandingPage from './pages/LandingPage';
-import { TwoPlayerGuide, JustSayNoGuide } from './pages/QuickGuides';
+import { TwoPlayerGuide, JustSayNoGuide, RentGuide } from './pages/QuickGuides';
 import LobbyPage from './pages/LobbyPage';
 import CardGalleryPage from './pages/CardGalleryPage';
 import HowToPlayPage from './pages/HowToPlayPage';
@@ -211,6 +211,7 @@ function AppRouter() {
       <Route path="/how-to-play" element={<HowToPlayPage />} />
       <Route path="/two-player" element={<TwoPlayerGuide />} />
       <Route path="/just-say-no" element={<JustSayNoGuide />} />
+      <Route path="/rent-calculator" element={<RentGuide />} />
       <Route path="/game/:roomCode" element={<GameContainer />} />
       {import.meta.env.DEV && <Route path="/dev/cards" element={<CardGalleryPage />} />}
       {import.meta.env.DEV && <Route path="/dev/share-image" element={<ShareImagePage />} />}

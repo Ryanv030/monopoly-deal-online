@@ -5,11 +5,12 @@ const pages = new Map([
   ['/how-to-play', 'rules'],
   ['/two-player', 'two-player'],
   ['/just-say-no', 'just-say-no'],
+  ['/rent-calculator', 'rent-calculator'],
 ]);
 const sources = ['google', 'bing', 'duckduckgo', 'other', 'unknown'] as const;
 
 export function trafficLabel(path: string, origin: string, referrer: string) {
-  const page = pages.get(path);
+  const page = pages.get(path.length > 1 ? path.replace(/\/$/, '') : path);
   if (!page) return;
   if (!referrer) return page + '.unknown';
   try {

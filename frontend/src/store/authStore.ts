@@ -1,4 +1,5 @@
 import { create } from 'zustand';
+import { rememberEntry } from '../utils/entry';
 import { trafficLabel } from '../../../shared/traffic';
 import type { AuthUser } from '../../../shared/types';
 
@@ -54,6 +55,7 @@ export const useAuthStore = create<AuthStore>((set, get) => ({
     const token = get().token;
 
     const entry = trafficLabel(window.location.pathname, window.location.origin, document.referrer);
+    if (entry) rememberEntry(entry);
     const configPromise = fetch(`${BACKEND_URL}/auth/config${entry ? '?entry=' + entry : ''}`)
       .then(res => res.ok ? res.json() : null)
       .catch(() => null);

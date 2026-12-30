@@ -25,7 +25,7 @@ export const PAGES: PageHead[] = [
     file: 'index.html',
     title: 'Play Monopoly Deal Online Free with Friends',
     description:
-      'Play Monopoly Deal online for free with 2–5 players. Create a private room, share the link and play with US or UK cards. No download or sign-up needed.',
+      'Play Monopoly Deal online for free with 2–5 players. Share a private room link and play on your phone or computer. No download, ads or sign-up.',
     path: '/',
     image: '/share-home.png',
     imageAlt: 'Monopoly Deal, online with friends. A hand of cards fanned over a green card table.',
@@ -52,6 +52,14 @@ export const PAGES: PageHead[] = [
     title: 'Monopoly Deal Just Say No Rules | Deal Breaker and Rent',
     description: 'Can you cancel a Deal Breaker or answer a Just Say No? Follow a card-by-card example and see what happens to doubled rent and other players.',
     path: '/just-say-no',
+    image: '/share-rules.png',
+    imageAlt: 'A hand of Monopoly Deal cards on a green table.',
+  },
+  {
+    file: 'rent-calculator.html',
+    title: 'Monopoly Deal Rent Calculator | Houses, Hotels and Double Rent',
+    description: 'Choose a property colour and the number of cards you hold. Check rent per player with a house, a hotel or Double The Rent, and see who pays.',
+    path: '/rent-calculator',
     image: '/share-rules.png',
     imageAlt: 'A hand of Monopoly Deal cards on a green table.',
   },

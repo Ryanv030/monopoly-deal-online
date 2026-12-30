@@ -470,3 +470,11 @@
 .lp-whatsapp p, .lp-wa-row { margin: 10px 0; }
 .lp-wa-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .lp-whatsapp .ui-btn { min-height: 40px; font-size: 14px; }
+
+#play { scroll-margin-top: 24px; }
+.lp-questions { max-width: 760px; margin-top: 44px; }
+.lp-questions details { border-top: 1px solid var(--felt-light-5); }
+.lp-questions details:last-child { border-bottom: 1px solid var(--felt-light-5); }
+.lp-questions summary { cursor: pointer; padding: 16px 0; font-weight: 600; }
+.lp-questions p { padding-bottom: 18px; font-size: 15px; color: var(--felt-light-11); line-height: 1.6; }
+.lp-questions a { color: var(--emerald-light-11); text-decoration: underline; text-underline-offset: 3px; }
