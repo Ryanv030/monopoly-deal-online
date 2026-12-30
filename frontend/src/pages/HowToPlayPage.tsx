@@ -399,7 +399,7 @@ export default function HowToPlayPage() {
                 </li>
                 <li>
                   <strong>Keeping up.</strong> The game log shows every move. Click someone’s set to see the cards in it.
-                  Sound effects play when your turn starts, when an action targets you and when steals happen; turn them off with Sound in the top corner.
+                  Use Sound in the top corner to mute or unmute turn alerts, actions, steals and spoken taunts.
                 </li>
                 <li>
                   <strong>Refreshing or dropping out.</strong> Your seat is kept, so reopen the link to carry on. If someone

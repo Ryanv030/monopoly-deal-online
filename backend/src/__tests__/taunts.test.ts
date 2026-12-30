@@ -15,16 +15,16 @@ it('only broadcasts preset taunts from current seats, with a separate cooldown p
 
   jest.useFakeTimers();
   try {
-    manager.sendTaunt('old', 'rent');
+    manager.sendTaunt('old', 'hurry');
     await manager.reconnectPlayer('new', 'a', 'TABLE1');
-    manager.sendTaunt('new', 'plan');
+    manager.sendTaunt('new', 'business-day');
     manager.sendTaunt('second', 'play');
     jest.advanceTimersByTime(TAUNT_COOLDOWN_MS);
-    manager.sendTaunt('old', 'bank');
+    manager.sendTaunt('old', 'awake');
     manager.sendTaunt('new', 'gg');
     expect(to.mock.calls).toEqual([['TABLE1'], ['TABLE1'], ['TABLE1']]);
     expect(emit.mock.calls).toEqual([
-      ['taunt', { playerId: 'a', id: 'rent' }],
+      ['taunt', { playerId: 'a', id: 'hurry' }],
       ['taunt', { playerId: 'b', id: 'play' }],
       ['taunt', { playerId: 'a', id: 'gg' }],
     ]);

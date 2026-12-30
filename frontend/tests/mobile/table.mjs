@@ -114,6 +114,46 @@ for (const engine of [chromium, webkit]) {
     assert.deepEqual(errors, []);
   });
 
+  test(engine.name() + ' spoken taunts use the sender’s seat, never overlap and stop on mute', { timeout: 15000 }, async t => {
+    const browser = await engine.launch();
+    t.after(() => browser.close());
+    const page = await browser.newPage({ viewport: { width: 375, height: 720 }, hasTouch: true, isMobile: true });
+    // Observe actual playback of the decoded voice file, excluding short effects and unlock clicks.
+    await page.addInitScript(() => {
+      window.voices = [];
+      const { start, stop } = AudioBufferSourceNode.prototype;
+      AudioBufferSourceNode.prototype.start = function (...args) {
+        if (this.buffer?.duration > 10) window.voices.push(args.slice(1));
+        return start.apply(this, args);
+      };
+      AudioBufferSourceNode.prototype.stop = function (...args) {
+        if (this.buffer?.duration > 10) window.voices.push('stop');
+        return stop.apply(this, args);
+      };
+    });
+    const { send, update } = await openTable(page);
+    await update({});
+    const feed = page.getByRole('log', { name: 'Table talk' });
+    const mute = () => page.getByRole('button', { name: 'Sound on', exact: true }).tap();
+    const unmute = () => page.getByRole('button', { name: 'Sound off', exact: true }).tap();
+    await mute();
+    send('taunt', { playerId: 'b', id: 'business-day' });
+    await feed.getByText('Alex Need another business day?').waitFor();
+    assert.deepEqual(await page.evaluate(() => window.voices), []);
+    await unmute();
+    send('taunt', { playerId: 'b', id: 'awake' });
+    send('taunt', { playerId: 'a', id: 'all-that-time' });
+    await feed.getByText('Alex You still there?').waitFor();
+    await feed.getByText('You All that time for THAT?').waitFor();
+    await page.waitForFunction(() => window.voices.length > 0);
+    await mute();
+    assert.deepEqual(await page.evaluate(() => window.voices), [[3.95, 0.71], 'stop']);
+    await unmute();
+    send('taunt', { playerId: 'a', id: 'hurry' });
+    await page.waitForFunction(() => window.voices.length === 3);
+    assert.deepEqual(await page.evaluate(() => window.voices[2]), [0.0, 0.86]);
+  });
+
   test(engine.name() + ' table taunts', { timeout: 20000 }, async t => {
     const browser = await engine.launch();
     t.after(() => browser.close());
@@ -127,20 +167,26 @@ for (const engine of [chromium, webkit]) {
       await checkTapTarget(button('Taunts'));
       await checkTapTarget(page.getByText('Rules', { exact: true }));
       await button('Taunts').tap();
-      await checkTapTarget(button('Rent’s due, sunshine.'));
+      await checkTapTarget(button('Hurry up already!'));
+      if (height >= 568) {
+        await checkTapTarget(button('You still there?'));
+        await checkTapTarget(button('Need another business day?'));
+        await checkTapTarget(button('All that time for THAT?'));
+        await checkTapTarget(button('Rent’s due, sunshine.'));
+      }
       await checkTapTarget(button('Nice play!'));
       await page.keyboard.press('Escape');
       await page.locator('.rt-taunts').waitFor({ state: 'hidden' });
     }
     await button('Taunts').tap();
-    await button('Rent’s due, sunshine.').tap();
+    await button('Hurry up already!').tap();
     await page.locator('.rt-taunts').waitFor({ state: 'hidden' });
-    send('taunt', { playerId: 'a', id: 'rent' });
+    send('taunt', { playerId: 'a', id: 'hurry' });
     send('taunt', { playerId: 'b', id: 'play' });
     const feed = page.getByRole('log', { name: 'Table talk' });
     await feed.getByText('Alex Nice play!').waitFor();
-    assert.match(await feed.innerText(), /You.*Rent’s due/);
-    assert.deepEqual(events.filter(([name]) => name === 'send-taunt'), [['send-taunt', 'rent']]);
+    assert.match(await feed.innerText(), /You.*Hurry up already!/);
+    assert.deepEqual(events.filter(([name]) => name === 'send-taunt'), [['send-taunt', 'hurry']]);
     await button('Taunts').tap();
     assert.ok(await button('Nice play!').isDisabled());
     await page.setViewportSize({ width: 320, height: 568 });

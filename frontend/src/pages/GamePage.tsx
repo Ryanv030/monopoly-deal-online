@@ -967,7 +967,7 @@ export default function GamePage() {
               type="button"
               className="rt-room rt-sound"
               aria-pressed={sound}
-              title={sound ? 'Sounds play on your turn and when actions target you' : 'Sound effects are off'}
+              title={sound ? 'Sounds are on for turns, actions and spoken taunts' : 'Sound effects are off'}
               onClick={() => {
                 const next = !sound;
                 setSoundOn(next);

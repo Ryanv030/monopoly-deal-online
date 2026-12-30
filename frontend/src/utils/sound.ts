@@ -1,6 +1,9 @@
+import voicesUrl from '../assets/taunts.mp3';
+import type { TauntId } from '../../../shared/taunts';
+
 /**
- * Short game sounds made in the browser with the Web Audio API, so there are
- * no audio files to load. Browsers only allow sound after the player has
+ * Web Audio plays synthesized game effects and recorded table talk.
+ * Browsers only allow sound after the player has
  * clicked or typed on the page, and some (Safari especially) pause the audio
  * again when the tab is hidden, the window loses focus, or the output device
  * changes. So the audio is woken on every click or key press, whenever the
@@ -180,6 +183,7 @@ export function soundOn(): boolean {
 }
 
 export function setSoundOn(on: boolean) {
+  if (!on) stopTauntVoice();
   try {
     localStorage.setItem(KEY, on ? 'on' : 'off');
   } catch {
@@ -265,6 +269,73 @@ function noiseBurst(
   src.connect(filter).connect(gain).connect(a.destination);
   src.start(opts.start);
   src.stop(opts.start + opts.duration + 0.03);
+}
+
+// Each voice gets its own [offset, duration] in seconds so the speakers
+// can take different pauses without time-stretching either performance.
+type VoiceClip = [offset: number, duration: number];
+const voiceLines: Record<TauntId, [VoiceClip, VoiceClip]> = {
+  hurry: [[0.0, 0.86], [0.96, 1.23]],
+  awake: [[2.29, 1.56], [3.95, 0.71]],
+  'business-day': [[4.76, 1.72], [6.58, 2.02]],
+  'all-that-time': [[8.7, 1.83], [10.63, 1.84]],
+  rent: [[12.57, 1.41], [14.08, 1.36]],
+  set: [[15.54, 2.19], [17.83, 2.16]],
+  play: [[20.09, 0.92], [21.11, 0.91]],
+  read: [[22.12, 1.75], [23.97, 1.19]],
+  save: [[25.26, 1.24], [26.6, 1.68]],
+  respect: [[28.38, 1.98], [30.46, 1.79]],
+  comeback: [[32.35, 0.93], [33.38, 1.54]],
+  gg: [[35.02, 0.98], [36.1, 1.84]],
+};
+
+let voices: Promise<AudioBuffer | null> | undefined;
+let speaking: AudioBufferSourceNode | undefined;
+let voiceSession = 0;
+
+export function loadTauntVoices() {
+  if (!soundOn()) return;
+  const a = audio();
+  if (!a) return;
+  voices ??= fetch(voicesUrl)
+    .then(response => {
+      if (!response.ok) throw new Error('Voice clips unavailable');
+      return response.arrayBuffer();
+    })
+    .then(bytes => a.decodeAudioData(bytes))
+    .catch(() => {
+      voices = undefined;
+      return null; // Text still works offline. Try again on the next taunt.
+    });
+  return voices;
+}
+
+export function stopTauntVoice() {
+  voiceSession++;
+  speaking?.stop();
+  speaking = undefined;
+}
+
+export async function playTauntVoice(id: TauntId, position: number) {
+  if (speaking) return;
+  const session = voiceSession;
+  const requested = performance.now();
+  const buffer = await loadTauntVoices();
+  if (!buffer || speaking || session !== voiceSession) return;
+  withAudio('taunt', a => {
+    // Ignore late downloads or a sleeping tab waking after the exchange.
+    if (speaking || session !== voiceSession || performance.now() - requested > 1500) return 0;
+    const [offset, duration] = voiceLines[id][position % 2];
+    const source = a.createBufferSource();
+    source.buffer = buffer;
+    source.connect(a.destination);
+    source.onended = () => {
+      if (speaking === source) speaking = undefined;
+    };
+    source.start(0, offset, duration);
+    speaking = source;
+    return duration * 1000;
+  });
 }
 
 /** Two rising notes: it's your turn. */

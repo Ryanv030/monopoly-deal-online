@@ -2,6 +2,7 @@ import { useEffect, useState, type RefObject } from 'react';
 import { TAUNTS, TAUNT_COOLDOWN_MS, type TauntId } from '../../../../shared/taunts';
 import type { SocketEvents } from '../../../../shared/types';
 import { useGameStore } from '../../store/gameStore';
+import { loadTauntVoices, playTauntVoice, stopTauntVoice } from '../../utils/sound';
 
 type Message = Parameters<SocketEvents['taunt']>[0];
 
@@ -21,6 +22,7 @@ export default function Taunts({ dialog }: { dialog: RefObject<HTMLDialogElement
 
   useEffect(() => {
     if (!socket) return;
+    void loadTauntVoices();
     const timers = new Set<number>();
     const receive = (message: Message) => {
       if (!TAUNTS.some(t => t.id === message.id)) return;
@@ -30,10 +32,13 @@ export default function Taunts({ dialog }: { dialog: RefObject<HTMLDialogElement
         timers.delete(timer);
       }, 3500);
       timers.add(timer);
+      const player = useGameStore.getState().gameState?.players.find(p => p.id === message.playerId);
+      if (player) void playTauntVoice(message.id, player.position);
     };
     socket.on('taunt', receive);
     return () => {
       socket.off('taunt', receive);
+      stopTauntVoice();
       timers.forEach(timer => window.clearTimeout(timer));
     };
   }, [socket]);
